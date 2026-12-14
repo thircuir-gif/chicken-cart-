@@ -24,9 +24,13 @@ export function roadObstacles(path: TrackPath): Obstacle[] {
 }
 
 /** A computer chicken: follows the road with a wandering line, dodges eggs and props, uses items. */
+/** Tuning for the computer drivers on the weighty karts. */
+export const AI_TUNE = { eggSpeed: 0.6, driftIn: 0.7, driftOut: 0.3 };
+
 export class AiDriver implements Driver {
   private phase: number;
   private itemHeld = 0;
+  private drifting = false;
   private obstacles: Obstacle[];
 
   constructor(private racerId: number, readonly skill: number, private rng: () => number, private path: TrackPath, private entities: Entities | null) {
@@ -42,7 +46,8 @@ export class AiDriver implements Driver {
 
     // catch-up and skill
     const leader = race.racers.reduce((m, o) => Math.max(m, o.progress), -10);
-    k.topMul = (0.93 + 0.07 * this.skill) * (leader - r.progress > 0.5 ? 1.06 : 1);
+    const base = race.aiLevel === 'hard' ? 0.95 + 0.07 * this.skill : 0.88 + 0.06 * this.skill;
+    k.topMul = base * (leader - r.progress > 0.5 ? 1.06 : 1);
 
     // hazards coming up: eggs and solid props within reach, as lateral danger bands
     const hazards: { d: number; lat: number; r: number }[] = [];
@@ -87,6 +92,11 @@ export class AiDriver implements Driver {
     if (bend > 0.9 && k.speed > top * 0.78) throttle = 0;
     if (bend > 1.4 && k.speed > top * 0.65) { throttle = 0; brake = 0.4; }
     if (Math.abs(diff) > 1.6) { throttle = 0.6; }
+    if (eggsNear && k.speed > top * AI_TUNE.eggSpeed) throttle = 0;
+
+    // drift through long corners (never near eggs)
+    if (!this.drifting && !eggsNear && bend > AI_TUNE.driftIn && k.speed > top * 0.6 && Math.abs(steer) > 0.4) this.drifting = true;
+    else if (this.drifting && (bend < AI_TUNE.driftOut || eggsNear || k.driftDir * steer < -0.2)) this.drifting = false;
 
     // items
     let item = false;
@@ -108,6 +118,6 @@ export class AiDriver implements Driver {
       this.itemHeld = 0;
     }
     void this.racerId;
-    return { steer, throttle, brake, item, lookBack: false, drift: false, view: false };
+    return { steer, throttle, brake, item, lookBack: false, drift: this.drifting, view: false };
   }
 }
