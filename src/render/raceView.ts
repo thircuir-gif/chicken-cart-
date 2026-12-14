@@ -12,9 +12,21 @@ import { Fx } from './fx';
 import { merge, part, sphere } from './geo';
 import { PostFx, getQuality, skyEnvironment, type Quality } from './post';
 import type { PropKind } from '../sim/trackDef';
+import { Shake, cameraLayers, cameraPose, headLayer, overlayLayer, type ViewMode } from './cameras';
+import { Suspension } from './suspension';
 
-type KartView = { root: THREE.Group; body: THREE.Group; cart: CartRig; chicken: ChickenRig; hand: THREE.Mesh; shadow: THREE.Mesh };
-type Cam = { racer: number; post: PostFx | null; cam: THREE.PerspectiveCamera; pos: THREE.Vector3; look: THREE.Vector3; heading: number; ready: boolean; lookBack: boolean };
+type KartView = {
+  root: THREE.Group; body: THREE.Group; cart: CartRig; chicken: ChickenRig; hand: THREE.Mesh; shadow: THREE.Mesh;
+  susp: Suspension; wasAir: boolean; lastVy: number; dustT: number; lookT: number; driftYaw: number;
+};
+type Cam = {
+  racer: number; post: PostFx | null; cam: THREE.PerspectiveCamera; pos: THREE.Vector3; look: THREE.Vector3; heading: number;
+  ready: boolean; lookBack: boolean; view: ViewMode; shake: Shake; overlay: THREE.Group; viewport: number;
+};
+
+/** Camera shake per race event for the racer's own camera (full in first person). */
+const TMP = new THREE.Vector3();
+const SHAKE: Partial<Record<string, number>> = { land: 0.6, bump: 0.5, hit: 1, beeHit: 1, henPeck: 0.6, eggCrack: 0.8, wall: 0.4 };
 
 const BIG_SHADOW: Set<PropKind> = new Set(['cabbage', 'tomatoPlant', 'sunflower', 'wateringCan', 'tractor', 'tyre', 'hayBale', 'barn', 'silo', 'cornStalk', 'tree', 'pumpkin', 'boot', 'bucket', 'coop', 'fencePost', 'banner', 'seedSack', 'trough', 'lettuce']);
 
@@ -89,7 +101,18 @@ export class RaceView {
     this.scene.add(this.fx.group);
 
     for (const r of sim.race.racers) this.karts.push(this.makeKart(r));
-    this.cams = humanRacers.map((id) => ({ racer: id, post: null, cam: new THREE.PerspectiveCamera(62, 1, 3, 22000), pos: new THREE.Vector3(), look: new THREE.Vector3(), heading: 0, ready: false, lookBack: false, drift: false, view: false }));
+    this.cams = humanRacers.map((id, i) => {
+      const cam = new THREE.PerspectiveCamera(62, 1, 5, 22000);
+      const overlay = this.makeOverlay(sim.race.racers[id], i);
+      cam.add(overlay);
+      this.scene.add(cam);
+      // this player's own head lives on its own layer so their first-person camera can skip it
+      this.karts[id].chicken.head.traverse((o) => o.layers.set(headLayer(i)));
+      const c: Cam = { racer: id, post: null, cam, pos: new THREE.Vector3(), look: new THREE.Vector3(), heading: 0, ready: false, lookBack: false,
+        view: 'chase', shake: new Shake(), overlay, viewport: i };
+      this.applyLayers(c);
+      return c;
+    });
 
     const ents = sim.entities;
     const mat = vertexClay();
@@ -99,6 +122,57 @@ export class RaceView {
     for (const e of ents.eggs) { const m = new THREE.Mesh(critterGeo('egg'), mat); m.castShadow = true; m.position.set(e.pos.x, e.pos.y, e.pos.z); m.rotation.y = e.id; this.eggs.set(e.id, m); this.scene.add(m); }
     for (const b of ents.boxes) { const m = new THREE.Mesh(critterGeo('seedBox'), mat); m.castShadow = true; m.position.set(b.pos.x, b.pos.y, b.pos.z); this.boxes.set(b.id, m); this.scene.add(m); }
     ensureFam(this.scene);
+  }
+
+  /** Switch viewport i to a camera view. */
+  setView(viewport: number, v: ViewMode): void {
+    const c = this.cams[viewport];
+    if (!c || c.view === v) return;
+    c.view = v;
+    c.ready = false;
+    this.applyLayers(c);
+  }
+
+  viewOf(viewport: number): ViewMode { return this.cams[viewport]?.view ?? 'chase'; }
+
+  private applyLayers(c: Cam): void {
+    c.cam.layers.disableAll();
+    for (const l of cameraLayers(c.viewport, c.view)) c.cam.layers.enable(l);
+    c.overlay.visible = c.view === 'eyes';
+    const near = c.view === 'eyes' ? 2 : 5;
+    if (c.cam.near !== near) { c.cam.near = near; c.cam.updateProjectionMatrix(); }
+  }
+
+  /** First-person beak (bottom of the view) and comb tips (top edge), in the chicken's own colours. */
+  private makeOverlay(r: Racer, viewport: number): THREE.Group {
+    const def = chickenById(r.chicken);
+    const g = new THREE.Group();
+    // the beak runs forward from below the eyes: from behind it reads as a wedge pointing at the road
+    const beak = new THREE.Mesh(new THREE.ConeGeometry(1, 9, 20), clayMaterial(0xf0a640, { roughness: 0.55 }));
+    beak.rotation.x = -Math.PI / 2 + 0.1;
+    beak.scale.set(1.9, 1, 0.45);
+    beak.position.set(0, -5, -13);
+    g.add(beak);
+    // just the tips of the comb, peeking down from the top edge
+    const combMat = clayMaterial(def.colors.comb, { roughness: 0.6 });
+    for (let i = -1; i <= 1; i++) {
+      const m = new THREE.Mesh(new THREE.SphereGeometry(0.9, 16, 12), combMat);
+      m.position.set(i * 1.5, 7.4 - Math.abs(i) * 0.3, -10);
+      m.scale.set(0.8, 1.2, 0.6);
+      g.add(m);
+    }
+    // wing tips gripping the wheel at the bottom corners
+    const wingMat = clayMaterial(def.colors.body, { roughness: 0.7, fam: 'feather' });
+    for (const side of [-1, 1]) {
+      const w = new THREE.Mesh(new THREE.SphereGeometry(2.4, 20, 14), wingMat);
+      w.position.set(side * 8.5, -6.8, -11);
+      w.scale.set(1, 0.55, 1.6);
+      w.rotation.set(0.3, side * 0.5, side * 0.35);
+      g.add(w);
+    }
+    g.traverse((o) => o.layers.set(overlayLayer(viewport)));
+    g.visible = false;
+    return g;
   }
 
   /** Camera for viewport i (exposed for HUD projection / tests). */
@@ -154,7 +228,7 @@ export class RaceView {
     shadow.rotation.x = -Math.PI / 2;
     this.scene.add(shadow);
     this.scene.add(root);
-    return { root, body, cart, chicken, hand, shadow };
+    return { root, body, cart, chicken, hand, shadow, susp: new Suspension(), wasAir: false, lastVy: 0, dustT: 0, lookT: 0, driftYaw: 0 };
   }
 
   resize(w: number, h: number): void {
@@ -186,6 +260,12 @@ export class RaceView {
         case 'land': this.fx.burst('dust', p, 8, 80, 30, 2); break;
         case 'itemGot': this.fx.burst('spark', p, 8, 70, 160); break;
       }
+      const kick = SHAKE[e.type];
+      if (kick) for (const c of this.cams) {
+        if (c.racer !== e.racer) continue;
+        if (c.view === 'eyes') c.shake.kick(kick);
+        else if (e.type === 'land') c.shake.kick(kick * 0.3);
+      }
     }
   }
 
@@ -200,20 +280,38 @@ export class RaceView {
       kv.root.rotation.y = k.heading;
       const tg = sim.path.tangentAt(r.t);
       const pitch = k.airborne ? -k.vy * 0.0006 : -Math.atan(tg.y) * Math.cos(k.heading - Math.atan2(tg.x, tg.z));
-      kv.body.rotation.set(pitch, 0, -k.steerVis * 0.12 * Math.min(1, Math.abs(k.speed) / 500));
+      // springs: dip, squat, lean and bounce (looks only)
+      const landing = kv.wasAir && !k.airborne ? Math.min(0, kv.lastVy) : 0;
+      kv.susp.step(k.lonAcc, k.latAcc, landing, dt);
+      kv.wasAir = k.airborne; kv.lastVy = k.vy;
+      // drifting: the back steps out, nose points into the turn
+      kv.driftYaw += (-k.driftDir * 0.28 - kv.driftYaw) * (1 - Math.exp(-10 * dt));
+      kv.body.rotation.set(pitch + kv.susp.pitch, kv.driftYaw, kv.susp.roll);
+      if (k.driftDir !== 0 && !k.airborne && r.respawnTimer <= 0) {
+        kv.dustT += dt;
+        const fx = Math.sin(k.heading), fz = Math.cos(k.heading);
+        while (kv.dustT > 0.035) {
+          kv.dustT -= 0.035;
+          for (const side of [-1, 1]) this.fx.burst(`drift${k.driftLevel}` as const, { x: k.pos.x - fx * 14 - fz * 12 * side, y: k.pos.y - 13, z: k.pos.z - fz * 14 + fx * 12 * side }, 1, 30, 30, 1.3);
+        }
+      } else kv.dustT = 0;
+      // look-back turns the chicken's head
+      const lb = this.cams.some((c) => c.racer === r.id && c.lookBack);
+      kv.lookT += ((lb ? 1 : 0) - kv.lookT) * (1 - Math.exp(-20 * dt));
       for (const w of kv.cart.wheels) w.rotation.x += (k.speed * dt) / kv.cart.wheelRadius;
       let pose: Parameters<ChickenRig['setPose']>[0] = 'drive';
       if (k.spinTimer > 0 || k.stunTimer > 0 || k.slipTimer > 0) pose = 'hit';
       else if (k.boostTimer > 0) pose = 'boost';
       if (r.finished) pose = race.positionOf(r.id) <= 3 ? 'cheer' : 'sad';
       kv.chicken.setPose(pose, this.time + r.id * 0.37);
+      kv.chicken.head.rotation.y = kv.lookT * Math.PI * 0.95;
       // the farmer's hand lifts karts back onto the road
       if (r.respawnTimer > 0) {
         const u = 1 - r.respawnTimer / 1.2;
         kv.body.position.y = Math.sin(u * Math.PI) * 120;
         kv.hand.visible = true;
         kv.hand.position.set(0, kv.body.position.y + 70, -10);
-      } else { kv.body.position.y = 0; kv.hand.visible = false; }
+      } else { kv.body.position.y = kv.susp.heave; kv.hand.visible = false; }
       const ground = sim.path.project(k.pos, r.t).groundY;
       kv.shadow.position.set(k.pos.x, ground + 1.2, k.pos.z);
       (kv.shadow.material as THREE.MeshBasicMaterial).opacity = Math.max(0.05, 0.28 - (k.pos.y - ground) * 0.002);
@@ -295,18 +393,29 @@ export class RaceView {
     while (d > Math.PI) d -= 2 * Math.PI;
     while (d < -Math.PI) d += 2 * Math.PI;
     c.heading = c.ready ? c.heading + d * (1 - Math.exp(-5 * dt)) : target;
-    const dir = c.lookBack ? -1 : 1;
-    const fx = Math.sin(c.heading) * dir, fz = Math.cos(c.heading) * dir;
-    const want = new THREE.Vector3(k.pos.x - fx * 95, k.pos.y + 38, k.pos.z - fz * 95);
-    const ground = this.sim.path.project({ x: want.x, y: want.y, z: want.z }, r.t).groundY;
-    want.y = Math.max(want.y, ground + 12);
-    const look = new THREE.Vector3(k.pos.x + fx * 70, k.pos.y + 20, k.pos.z + fz * 70);
+    const eyes = c.view === 'eyes';
+    let headY = 40;
+    if (eyes) {
+      // the camera sits in the chicken's head, wherever the springs and bounces put it
+      this.karts[c.racer].chicken.head.getWorldPosition(TMP);
+      headY = TMP.y - k.pos.y + 3;
+    }
+    const pose = cameraPose(c.view, { x: k.pos.x, y: k.pos.y, z: k.pos.z, heading: eyes ? k.heading : c.heading }, c.lookBack, headY);
+    const want = new THREE.Vector3(pose.pos.x, pose.pos.y, pose.pos.z);
+    if (!eyes) {
+      const ground = this.sim.path.project({ x: want.x, y: want.y, z: want.z }, r.t).groundY;
+      want.y = Math.max(want.y, ground + 12);
+    }
+    const look = new THREE.Vector3(pose.look.x, pose.look.y, pose.look.z);
     if (!c.ready || c.lookBack) { c.pos.copy(want); c.look.copy(look); c.ready = true; }
+    else if (eyes) { c.pos.copy(want); c.look.lerp(look, 1 - Math.exp(-30 * dt)); }
     else { c.pos.lerp(want, 1 - Math.exp(-10 * dt)); c.look.lerp(look, 1 - Math.exp(-14 * dt)); }
-    const fov = k.boostTimer > 0 ? 72 : 62;
+    const fov = (k.boostTimer > 0 ? 72 : 62) + (eyes ? 6 : 0);
     if (Math.abs(c.cam.fov - fov) > 0.1) { c.cam.fov += (fov - c.cam.fov) * (1 - Math.exp(-6 * dt)); c.cam.updateProjectionMatrix(); }
     c.cam.position.copy(c.pos);
     c.cam.lookAt(c.look);
+    const sh = c.shake.step(dt);
+    if (sh.x || sh.y || sh.roll) { c.cam.translateX(sh.x * (eyes ? 0.5 : 1)); c.cam.translateY(sh.y * (eyes ? 0.5 : 1)); c.cam.rotateZ(sh.roll); }
   }
 
   dispose(): void {

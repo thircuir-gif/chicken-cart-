@@ -9,6 +9,8 @@ export const POSE_RATE = 12; // stop-motion: poses change 12 times a second
 
 export type ChickenRig = {
   group: THREE.Group;
+  /** The neck pivot holding the whole head (comb, beak, eyes): for look-back turns and hiding it from a first-person camera. */
+  head: THREE.Object3D;
   setPose(p: Pose, time: number): void;
 };
 
@@ -218,6 +220,7 @@ export function makeChickenRig(colors: Colors, look: Look, key: string): Chicken
   const blinkSeed = (key.charCodeAt(0) % 7) * 0.37;
   return {
     group,
+    head: neck,
     setPose(p: Pose, time: number) {
       const frame = Math.floor(time * POSE_RATE);
       if (frame === lastFrame) return;

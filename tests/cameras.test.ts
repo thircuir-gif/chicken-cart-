@@ -1,5 +1,5 @@
 import { describe, it, expect } from 'vitest';
-import { VIEWS, nextView, cameraPose, Shake } from '../src/render/cameras';
+import { VIEWS, nextView, cameraPose, Shake, cameraLayers, headLayer, overlayLayer } from '../src/render/cameras';
 
 const kart = { x: 0, y: 0, z: 0, heading: 0 }; // facing +z
 const HEAD = 40;
@@ -48,5 +48,17 @@ describe('camera views', () => {
   it('shake is zero with no kick', () => {
     const o = new Shake().step(1 / 60);
     expect(o).toEqual({ x: 0, y: 0, roll: 0 });
+  });
+  it('head hidden only from own eyes camera', () => {
+    const p0eyes = cameraLayers(0, 'eyes'), p1chase = cameraLayers(1, 'chase'), p0chase = cameraLayers(0, 'chase');
+    expect(p0eyes).toContain(0);
+    expect(p0eyes).not.toContain(headLayer(0));
+    expect(p0eyes).toContain(headLayer(1));
+    expect(p0eyes).toContain(overlayLayer(0));
+    expect(p1chase).toContain(headLayer(0));
+    expect(p1chase).not.toContain(overlayLayer(0));
+    expect(p1chase).not.toContain(overlayLayer(1));
+    expect(p0chase).toContain(headLayer(0));
+    expect(p0chase).not.toContain(overlayLayer(0));
   });
 });

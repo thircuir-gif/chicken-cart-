@@ -59,3 +59,16 @@ export class Shake {
     };
   }
 }
+
+/** three.js layer holding player p's own chicken head (so their eyes camera can skip it). */
+export const headLayer = (p: number): number => 10 + p;
+/** Layer for player p's first-person beak/comb overlay, seen only by their own camera. */
+export const overlayLayer = (p: number): number => 20 + p;
+
+/** Layers camera `viewport` renders: the world, both heads (except its own in eyes view), its own overlay in eyes view. */
+export function cameraLayers(viewport: number, view: ViewMode): number[] {
+  const out = [0];
+  for (const p of [0, 1]) if (!(p === viewport && view === 'eyes')) out.push(headLayer(p));
+  if (view === 'eyes') out.push(overlayLayer(viewport));
+  return out;
+}

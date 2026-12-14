@@ -3,7 +3,7 @@ import { vertexClay } from './clay';
 import { merge, part, sphere } from './geo';
 import type { Vec3 } from '../sim/trackDef';
 
-export type FxKind = 'feather' | 'dust' | 'muck' | 'yolk' | 'spark' | 'water';
+export type FxKind = 'feather' | 'dust' | 'muck' | 'yolk' | 'spark' | 'water' | 'drift0' | 'drift1' | 'drift2';
 const COLORS: Record<FxKind, number[]> = {
   feather: [0xffffff, 0xf2e6d0, 0xd8a070],
   dust: [0xd9c3a0, 0xcbb08a],
@@ -11,7 +11,12 @@ const COLORS: Record<FxKind, number[]> = {
   yolk: [0xf7b21c, 0xfff2d0],
   spark: [0xffe680, 0xf6c21c],
   water: [0x8fd0f0, 0x6fc0ea],
+  // drift dust by mini-boost level: chalk white, then orange, then pink
+  drift0: [0xfaf3e6, 0xebe0cc],
+  drift1: [0xffb347, 0xff9a2a],
+  drift2: [0xff8fc8, 0xff6fb0],
 };
+const DUSTY = new Set<FxKind>(['dust', 'drift0', 'drift1', 'drift2']);
 const MAX = 160;
 
 type P = { kind: FxKind; pos: THREE.Vector3; vel: THREE.Vector3; life: number; max: number; size: number; spin: number; rot: number; ci: number };
@@ -55,7 +60,7 @@ export class Fx {
       p.life += dt;
       if (p.life >= p.max) continue;
       alive.push(p);
-      const g = p.kind === 'feather' ? 120 : p.kind === 'dust' ? -10 : 600;
+      const g = p.kind === 'feather' ? 120 : DUSTY.has(p.kind) ? -10 : 600;
       p.vel.y -= g * dt;
       if (p.kind === 'feather') { p.vel.multiplyScalar(Math.exp(-2.5 * dt)); p.vel.x += Math.sin(p.life * 6 + p.rot) * 30 * dt; }
       p.pos.addScaledVector(p.vel, dt);
@@ -63,7 +68,7 @@ export class Fx {
       const im = this.meshes.get(`${p.kind}${p.ci}`)!;
       if (im.count >= MAX) continue;
       const k = 1 - p.life / p.max;
-      const s = p.size * (p.kind === 'dust' ? 1 + (1 - k) * 2.5 : Math.min(1, k * 3));
+      const s = p.size * (DUSTY.has(p.kind) ? 1 + (1 - k) * 2.5 : Math.min(1, k * 3));
       this.e.set(p.rot, p.rot * 0.7, 0);
       this.q.setFromEuler(this.e);
       this.m.compose(p.pos, this.q, new THREE.Vector3(s, s, s));
