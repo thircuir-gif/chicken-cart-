@@ -294,6 +294,19 @@ Behaviour: steer toward a point 400–700 cm ahead (look-ahead grows with speed)
 - [ ] **Step 2:** Run → FAIL. **Step 3:** Implement clay helpers, models, track mesh, view. **Step 4:** Run → PASS; save screenshots to `e2e/shots/` (gitignored) and look at them: clay texture visible, props tower over karts, chickens readable.
 - [ ] **Step 5:** e2e `model viewer shows all 6 chickens and carts` screenshot review. Commit.
 
+### Task 11b: Richer look (spec §10)
+
+**Files:** `src/render/post.ts` (post-processing + quality), `src/render/textures.ts` (procedural texture families), `src/render/materials.ts` (material families), upgrades to `geo.ts`, `models/*`, `trackMesh.ts`, new `src/render/dressing.ts` (grass, pebbles, clutter, backdrop).
+
+- [ ] R1 Film lighting: environment light, soft shadows, ambient occlusion, depth blur, bloom, grade, vignette, grain; quality presets (high/medium/low), auto-low in split-screen if slow. Verify with screenshots.
+- [ ] R2 Material families with procedural textures (clay, wood, metal, painted metal, rust, burlap, terracotta, straw, rubber, glossy veg); `part()` gains a material family; merged models keep per-family groups.
+- [ ] R3 Smooth high-detail geometry defaults; trees, clouds and ground redone without facets.
+- [ ] R4 Detailed chickens (feather layers, tail fans, eyelids + blink, comb points, nostrils, scaly legs) and the angry hen.
+- [ ] R5 Detailed carts and critters.
+- [ ] R6 World dressing: dense grass, pebbles, ruts, puddles, weeds, flowers, clutter, hedgerows, distant farm, hills, painted sky.
+- [ ] R7 Prop upgrades (vegetables, tractor, barn, coop, silo, tools).
+- [ ] Each step: unit tests still green, e2e smoke green, screenshots reviewed and sent to the owner.
+
 ### Task 12: HUD, effects hookup and in-race flow
 
 **Files:** Create `src/ui/hud.ts`, `src/ui/style.css`; Modify `src/render/raceView.ts`, `src/render/fx.ts`

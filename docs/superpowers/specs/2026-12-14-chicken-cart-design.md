@@ -213,3 +213,31 @@ Phone controllers: the race shows on a laptop or TV; each player scans a QR
 code and their phone becomes a steering wheel (tilt or on-screen buttons).
 Needs a free public connection service to link phone and game (e.g. PeerJS's
 public broker); no server of our own.
+
+## 10. Visual direction, revised 2026-12-14 (owner feedback)
+
+After seeing the first pass, the owner said everything "feels like some
+polygons": too simple. New direction, approved by the owner:
+
+- **Reference:** the richness of a claymation feature film: warm cinematic
+  light, soft contact shadows, a shallow depth of field that makes the
+  world look like a miniature set, dirt, wear and clutter in every corner.
+  We take the *style* only. Characters, places and designs stay our own.
+- **Still all made in code, in the browser.** No external 3D models.
+- **No gameplay changes.**
+
+What "richer" means concretely:
+1. **No visible polygons**: smooth, high-detail shapes everywhere.
+2. **Film lighting**: soft image-based fill light, soft shadows, ambient
+   occlusion (contact shadows), miniature-style depth blur, gentle bloom,
+   colour grading, vignette and film grain.
+3. **Real materials**: clay with fingerprints, but also wood grain,
+   galvanised and painted metal with chips and rust, burlap, terracotta,
+   straw, rubber, each with its own surface texture.
+4. **Detailed characters**: layered feathers, fanned tails, eyes with lids
+   and highlights, combs with points, wattles, beaks with nostrils, scaly
+   legs. Carts with planks, bolts, rust, dents and stickers.
+5. **A dressed world**: dense grass, pebbles, wheel ruts, puddles, weeds,
+   dandelions, scattered straw and feathers, crates and sacks, hedgerows,
+   distant farm buildings, rolling hills and a painted sky.
+6. A quality setting so slower computers can turn effects down.
