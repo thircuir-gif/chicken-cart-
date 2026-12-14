@@ -24,7 +24,7 @@ test('renders a race in split-screen', async ({ page }) => {
   const errors: string[] = [];
   page.on('pageerror', (e) => errors.push(String(e)));
   page.on('console', (m) => { if (m.type() === 'error') errors.push(m.text()); });
-  await page.goto('?debug=race&track=garden&players=2');
+  await page.goto('?debug=race&track=garden&players=2&quality=low');
   await page.waitForFunction(() => (window as any).__cc?.sim?.race?.time > 1.5, null, { timeout: 60_000 });
   await page.screenshot({ path: 'e2e/shots/race-garden-2p.png' });
   const v = await blankness(page);

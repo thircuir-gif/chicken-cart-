@@ -1,8 +1,9 @@
 import * as THREE from 'three';
 import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
 import { clayify } from './clay';
+import { famId, type Fam } from './materials';
 
-export type Xf = { p?: [number, number, number]; r?: [number, number, number]; s?: number | [number, number, number] };
+export type Xf = { p?: [number, number, number]; r?: [number, number, number]; s?: number | [number, number, number]; f?: Fam };
 
 let seedCounter = 1;
 
@@ -20,7 +21,8 @@ export function part(geo: THREE.BufferGeometry, color: number, xf: Xf = {}, lump
   const arr = new Float32Array(g.attributes.position.count * 3);
   for (let i = 0; i < arr.length; i += 3) { arr[i] = col.r; arr[i + 1] = col.g; arr[i + 2] = col.b; }
   g.setAttribute('color', new THREE.BufferAttribute(arr, 3));
-  for (const k of Object.keys(g.attributes)) if (!['position', 'normal', 'uv', 'color'].includes(k)) g.deleteAttribute(k);
+  g.setAttribute('fam', new THREE.BufferAttribute(new Float32Array(g.attributes.position.count).fill(famId(xf.f ?? 'clay')), 1));
+  for (const k of Object.keys(g.attributes)) if (!['position', 'normal', 'uv', 'color', 'fam'].includes(k)) g.deleteAttribute(k);
   return g;
 }
 
@@ -30,14 +32,14 @@ export function merge(parts: THREE.BufferGeometry[]): THREE.BufferGeometry {
   return g;
 }
 
-export const sphere = (r: number, ws = 16, hs = 12) => new THREE.SphereGeometry(r, ws, hs);
-export const cyl = (rt: number, rb: number, h: number, seg = 16, open = false) => new THREE.CylinderGeometry(rt, rb, h, seg, 1, open);
-export const cone = (r: number, h: number, seg = 12) => new THREE.ConeGeometry(r, h, seg);
-export const capsule = (r: number, len: number, seg = 8) => new THREE.CapsuleGeometry(r, len, 4, seg);
-export const torus = (r: number, tube: number, rs = 10, ts = 20, arc = Math.PI * 2) => new THREE.TorusGeometry(r, tube, rs, ts, arc);
+export const sphere = (r: number, ws = 16, hs = 12) => new THREE.SphereGeometry(r, ws >= 18 ? ws : Math.max(10, Math.round(ws * 2.2)), hs >= 14 ? hs : Math.max(8, Math.round(hs * 2.2)));
+export const cyl = (rt: number, rb: number, h: number, seg = 36, open = false) => new THREE.CylinderGeometry(rt, rb, h, Math.max(seg, 24), 4, open);
+export const cone = (r: number, h: number, seg = 32) => new THREE.ConeGeometry(r, h, Math.max(seg, 24), 4);
+export const capsule = (r: number, len: number, seg = 24) => new THREE.CapsuleGeometry(r, len, 8, Math.max(seg, 20));
+export const torus = (r: number, tube: number, rs = 16, ts = 44, arc = Math.PI * 2) => new THREE.TorusGeometry(r, tube, Math.max(rs, 14), Math.max(ts, 36), arc);
 
 /** Box with rounded edges (clay never has sharp corners). */
-export function rbox(w: number, h: number, d: number, r: number, seg = 3): THREE.BufferGeometry {
+export function rbox(w: number, h: number, d: number, r: number, seg = 5): THREE.BufferGeometry {
   r = Math.min(r, w / 2, h / 2, d / 2);
   const g = new THREE.BoxGeometry(w, h, d, seg * 2, seg * 2, seg * 2);
   const pos = g.attributes.position as THREE.BufferAttribute;
@@ -58,15 +60,15 @@ export function rbox(w: number, h: number, d: number, r: number, seg = 3): THREE
 }
 
 /** A lathe from (radius, height) pairs, e.g. pots, buckets, eggs. */
-export function lathe(profile: [number, number][], seg = 18): THREE.BufferGeometry {
-  return new THREE.LatheGeometry(profile.map(([r, y]) => new THREE.Vector2(r, y)), seg);
+export function lathe(profile: [number, number][], seg = 40): THREE.BufferGeometry {
+  return new THREE.LatheGeometry(profile.map(([r, y]) => new THREE.Vector2(r, y)), Math.max(seg, 32));
 }
 
 /** Egg shape of total height h. */
-export function eggGeo(h: number, seg = 14): THREE.BufferGeometry {
+export function eggGeo(h: number, seg = 36): THREE.BufferGeometry {
   const pts: [number, number][] = [];
-  for (let i = 0; i <= 12; i++) {
-    const a = (i / 12) * Math.PI;
+  for (let i = 0; i <= 24; i++) {
+    const a = (i / 24) * Math.PI;
     const y = -Math.cos(a) * h / 2;
     const r = Math.sin(a) * h * 0.37 * (1 - 0.18 * (y / (h / 2)));
     pts.push([Math.max(0.01, r), y + h / 2]);

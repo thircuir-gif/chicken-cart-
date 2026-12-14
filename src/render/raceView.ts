@@ -2,7 +2,7 @@ import * as THREE from 'three';
 import { chickenById } from '../data/chickens';
 import type { RaceSim } from '../sim/setup';
 import type { Racer } from '../sim/race';
-import { clayMaterial, vertexClay } from './clay';
+import { clayMaterial, ensureFam, setMaterialDetail, vertexClay } from './clay';
 import { makeCart, type CartRig } from './models/carts';
 import { makeChicken, makeHen, type ChickenRig } from './models/chicken';
 import { critterGeo } from './models/critters';
@@ -36,13 +36,16 @@ export class RaceView {
   private shots = new Map<number, THREE.Mesh>();
   private w = 1; private h = 1;
   readonly quality: Quality;
+  private skyDome!: THREE.Mesh;
 
   constructor(canvas: HTMLCanvasElement, private sim: RaceSim, humanRacers: number[], quality: Quality = getQuality()) {
-    this.quality = quality;
+    // two viewports cost twice as much: split-screen steps high down to medium
+    this.quality = humanRacers.length > 1 && quality === 'high' ? 'medium' : quality;
+    setMaterialDetail(this.quality !== 'low');
     this.renderer = new THREE.WebGLRenderer({ canvas, antialias: true, powerPreference: 'high-performance' });
     this.renderer.setPixelRatio(Math.min(window.devicePixelRatio, 1.5));
     this.renderer.shadowMap.enabled = true;
-    this.renderer.shadowMap.type = quality === 'low' ? THREE.PCFShadowMap : THREE.VSMShadowMap;
+    this.renderer.shadowMap.type = this.quality === 'low' ? THREE.PCFShadowMap : THREE.VSMShadowMap;
     this.renderer.toneMapping = THREE.ACESFilmicToneMapping;
     this.renderer.toneMappingExposure = 1.05;
     this.renderer.outputColorSpace = THREE.SRGBColorSpace;
@@ -50,7 +53,22 @@ export class RaceView {
 
     const def = sim.def;
     this.scene.background = new THREE.Color(def.sky);
-    this.scene.fog = new THREE.Fog(def.sky, 4000, 17000);
+    {
+      // painted sky dome: warm haze at the horizon, deeper blue overhead
+      const geo = new THREE.SphereGeometry(20000, 48, 24);
+      const col = new Float32Array(geo.attributes.position.count * 3);
+      const top = new THREE.Color(def.sky).offsetHSL(0.01, 0.1, -0.12), hor = new THREE.Color(def.sky).lerp(new THREE.Color(0xfff2d8), 0.55), c = new THREE.Color();
+      for (let i = 0; i < geo.attributes.position.count; i++) {
+        const y = Math.max(0, geo.attributes.position.getY(i) / 20000);
+        c.copy(hor).lerp(top, Math.pow(y, 0.55));
+        col.set([c.r, c.g, c.b], i * 3);
+      }
+      geo.setAttribute('color', new THREE.BufferAttribute(col, 3));
+      this.skyDome = new THREE.Mesh(geo, new THREE.MeshBasicMaterial({ vertexColors: true, side: THREE.BackSide, fog: false, depthWrite: false }));
+      this.skyDome.renderOrder = -1;
+      this.scene.add(this.skyDome);
+    }
+    this.scene.fog = new THREE.Fog(new THREE.Color(def.sky).lerp(new THREE.Color(0xfff2d8), 0.5), 5000, 19000);
     this.scene.environment = skyEnvironment(this.renderer, def.sky, def.ground);
     this.scene.environmentIntensity = 0.9;
     this.scene.add(new THREE.HemisphereLight(0xfff4e0, 0x6a5a40, 0.55));
@@ -80,6 +98,7 @@ export class RaceView {
     for (let i = 0; i < ents.hoppers.length; i++) { const m = new THREE.Mesh(critterGeo('grasshopper'), mat); m.castShadow = true; this.hoppers.push(m); this.scene.add(m); }
     for (const e of ents.eggs) { const m = new THREE.Mesh(critterGeo('egg'), mat); m.castShadow = true; m.position.set(e.pos.x, e.pos.y, e.pos.z); m.rotation.y = e.id; this.eggs.set(e.id, m); this.scene.add(m); }
     for (const b of ents.boxes) { const m = new THREE.Mesh(critterGeo('seedBox'), mat); m.castShadow = true; m.position.set(b.pos.x, b.pos.y, b.pos.z); this.boxes.set(b.id, m); this.scene.add(m); }
+    ensureFam(this.scene);
   }
 
   /** Camera for viewport i (exposed for HUD projection / tests). */
@@ -259,6 +278,7 @@ export class RaceView {
       const k = race.racers[c.racer].kart;
       this.sun.position.set(k.pos.x + 1500, k.pos.y + 3000, k.pos.z + 900);
       this.sun.target.position.set(k.pos.x, k.pos.y, k.pos.z);
+      this.skyDome.position.copy(c.cam.position);
       if (c.post) { c.post.setFocus(c.cam.position.distanceTo(new THREE.Vector3(k.pos.x, k.pos.y + 20, k.pos.z))); c.post.render(dt, this.time); }
       else this.renderer.render(this.scene, c.cam);
     });

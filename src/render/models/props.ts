@@ -1,19 +1,39 @@
 import * as THREE from 'three';
 import type { PropKind } from '../../sim/trackDef';
-import { capsule, cone, cyl, lathe, merge, part, rbox, sphere, torus } from '../geo';
+import { capsule, cone, cyl, lathe, merge, part as basePart, rbox, sphere, torus } from '../geo';
 import { seeded } from '../noise';
+import type { Fam } from '../materials';
+import type { Xf } from '../geo';
 
 const WOOD = 0x9c6b3f, WOOD_D = 0x7a5230, GREEN = 0x5aa83a, LEAF = 0x6dbb45, RED = 0xc8352b, STRAW = 0xe6c35c;
+
+const FAM_BY_COLOR: Record<number, Fam> = {
+  0x9c6b3f: 'wood', 0x7a5230: 'bark', 0xc89b62: 'wood', 0x8a5a2e: 'wood', 0xc9a26b: 'wood', 0x5a3020: 'wood', 0xb4b0a6: 'wood',
+  0xe6c35c: 'straw', 0xd9b24c: 'straw', 0xf0d27a: 'straw', 0xb58a2b: 'straw', 0xd8b45a: 'straw', 0xf2d27a: 'straw', 0xd9b86a: 'straw',
+  0xc5cdd3: 'metal', 0x9aa5ad: 'metal', 0x8aa1ad: 'metal', 0x6f8591: 'metal', 0x7b8b94: 'rust', 0xc0c0c0: 'metal', 0x888888: 'metal', 0x8a9aa4: 'metal', 0xb8b8b8: 'metal', 0x6b7b85: 'rust', 0x9a9a92: 'stone', 0x555555: 'metal',
+  0xb8322a: 'paint', 0xd63a2a: 'paint', 0x8c2620: 'paint', 0xa0402c: 'paint', 0x7a3020: 'paint', 0xf6f0e0: 'paint', 0x3f9b5a: 'paint', 0x2f7a46: 'paint', 0xe3b22c: 'paint', 0xd4a84a: 'metal', 0xf2c84b: 'paint',
+  0x2a2a2a: 'rubber', 0x222222: 'rubber', 0x333333: 'rubber', 0x1d1d1d: 'rubber', 0x2e6b3a: 'rubber', 0x24572f: 'rubber', 0x3fa34d: 'rubber',
+  0xc8683c: 'clay', 0xb85a30: 'clay', 0xd6b98a: 'burlap', 0xc8352b: 'paint',
+  0x9a958c: 'stone', 0x8a857c: 'stone', 0x5e4024: 'soil', 0x4e341c: 'soil', 0x6b4a2a: 'soil',
+  0x8fd0f0: 'glass', 0x6fc0ea: 'glass', 0x7fc8ec: 'glass', 0xfff3b0: 'glass',
+  0xe5821f: 'veg', 0xf09330: 'veg', 0xec7a1c: 'veg', 0xe8a33a: 'veg', 0xb5d98a: 'veg', 0x7cb950: 'veg', 0x8fca5f: 'veg', 0x9ad45b: 'veg', 0x7cc043: 'veg',
+  0x5aa83a: 'leaf', 0x4f9a35: 'leaf', 0x6dbb45: 'veg', 0x58a83a: 'veg', 0x7cbf45: 'veg', 0x6aa83a: 'veg', 0x5c9a35: 'veg', 0x9ccf65: 'veg', 0xf6c21c: 'veg', 0x5a3a1e: 'soil',
+  0xf2a6b4: 'clay', 0xe88a9c: 'clay', 0xf6ead2: 'egg',
+};
+/** part() with a material family picked from the colour unless given. */
+const part = (g: THREE.BufferGeometry, color: number, xf: Xf = {}, lump = 0) => basePart(g, color, { ...xf, f: xf.f ?? FAM_BY_COLOR[color] ?? 'clay' }, lump);
 
 function build(kind: PropKind): THREE.BufferGeometry {
   const P: THREE.BufferGeometry[] = [];
   const rnd = seeded(kind.length * 97 + kind.charCodeAt(0));
   switch (kind) {
     case 'cabbage': {
-      P.push(part(sphere(80, 18, 14), 0xb5d98a, { p: [0, 80, 0] }, 8));
-      for (let i = 0; i < 9; i++) {
-        const a = (i / 9) * Math.PI * 2;
-        P.push(part(sphere(75, 14, 10), i % 2 ? 0x7cb950 : 0x8fca5f, { p: [Math.cos(a) * 55, 60 + (i % 3) * 10, Math.sin(a) * 55], s: [1, 0.85, 0.35], r: [0, -a + Math.PI / 2, 0.5] }, 6));
+      // tight pale heart wrapped in big cupped leaves with raised veins
+      P.push(part(sphere(78, 24, 18), 0xc4e09a, { p: [0, 82, 0] }, 7));
+      for (let layer = 0; layer < 2; layer++) for (let i = 0; i < 9; i++) {
+        const a = (i / 9) * Math.PI * 2 + layer * 0.35, rr = 55 + layer * 22;
+        const c = layer ? (i % 2 ? 0x6fae48 : 0x7cb950) : (i % 2 ? 0x8fca5f : 0x9fd66e);
+        P.push(part(sphere(78 - layer * 4, 22, 16), c, { p: [Math.cos(a) * rr, 62 - layer * 18 + (i % 3) * 8, Math.sin(a) * rr], s: [1, 0.9, 0.22], r: [0, -a + Math.PI / 2, 0.45 + layer * 0.35] }, 5));
       }
       break;
     }
@@ -31,8 +51,12 @@ function build(kind: PropKind): THREE.BufferGeometry {
       for (let i = 0; i < 8; i++) P.push(part(sphere(30, 10, 8), 0x58a83a, { p: [Math.cos(i * 1.3) * 60, 100 + i * 35, Math.sin(i * 1.3) * 60], s: [1, 0.3, 0.6] }, 3));
       break;
     case 'pumpkin':
-      for (let i = 0; i < 8; i++) { const a = (i / 8) * Math.PI * 2; P.push(part(sphere(60, 14, 12), i % 2 ? 0xe5821f : 0xf09330, { p: [Math.cos(a) * 32, 55, Math.sin(a) * 32], s: [0.6, 0.85, 0.6] }, 3)); }
-      P.push(part(cyl(8, 10, 40, 8), 0x5d7a2a, { p: [0, 115, 0], r: [0.2, 0, 0.1] }, 1));
+      // ribbed lobes, a twisted woody stem and a curly tendril and leaf
+      for (let i = 0; i < 12; i++) { const a = (i / 12) * Math.PI * 2; P.push(part(sphere(58, 24, 18), i % 2 ? 0xe5821f : 0xf09330, { p: [Math.cos(a) * 34, 56, Math.sin(a) * 34], s: [0.5, 0.88, 0.62], r: [0, -a, 0] }, 2.5)); }
+      P.push(part(sphere(40, 20, 14), 0xd8701a, { p: [0, 96, 0], s: [1, 0.25, 1] }));
+      P.push(part(cyl(7, 11, 42, 16), 0x6b7a3a, { p: [0, 118, 0], r: [0.25, 0, 0.12], f: 'bark' }, 1.2));
+      P.push(part(torus(14, 2, 10, 32, Math.PI * 1.6), 0x5d8a2a, { p: [22, 104, 8], r: [1.2, 0.3, 0], f: 'veg' }));
+      P.push(part(sphere(36, 20, 12), 0x4f8a2a, { p: [-60, 18, 40], s: [1, 0.12, 0.8], r: [0, 0.6, 0.2], f: 'veg' }, 3));
       break;
     case 'sunflower':
       P.push(part(cyl(9, 12, 600, 10), 0x5c9a35, { p: [0, 300, 0] }, 2));
@@ -108,9 +132,14 @@ function build(kind: PropKind): THREE.BufferGeometry {
       break;
     }
     case 'hayBale':
-      P.push(part(rbox(120, 80, 80, 18), STRAW, { p: [0, 40, 0] }, 4));
-      for (const z of [-20, 20]) P.push(part(torus(41, 2, 6, 20), 0xb58a2b, { p: [0, 40, z], s: [1.45, 1, 1] }));
-      for (let i = 0; i < 8; i++) P.push(part(cone(3, 20, 4), 0xf0d27a, { p: [-50 + i * 14, 82, (rnd() - 0.5) * 60], r: [rnd() - 0.5, 0, rnd() - 0.5] }));
+      // compressed straw block with fraying edges, two twine bands and stray stalks
+      P.push(part(rbox(120, 80, 80, 14, 6), STRAW, { p: [0, 40, 0] }, 3));
+      for (const z of [-20, 20]) P.push(part(torus(41.5, 1.6, 8, 48), 0xb58a2b, { p: [0, 40, z], s: [1.45, 1, 1] }));
+      for (let i = 0; i < 60; i++) {
+        const side = i % 4, u = rnd() - 0.5;
+        const p: [number, number, number] = side === 0 ? [u * 110, 80, (rnd() - 0.5) * 70] : side === 1 ? [60, rnd() * 75, u * 70] : side === 2 ? [-60, rnd() * 75, u * 70] : [u * 110, rnd() * 75, 40 * (rnd() < 0.5 ? -1 : 1)];
+        P.push(part(capsule(0.9, 14 + rnd() * 18, 6), rnd() < 0.5 ? 0xf0d27a : 0xd9b24c, { p, r: [rnd() * 3, rnd() * 3, rnd() * 3] }));
+      }
       break;
     case 'trough':
       P.push(part(rbox(120, 60, 300, 10), 0x7b8b94, { p: [0, 30, 0] }, 2));
@@ -118,12 +147,30 @@ function build(kind: PropKind): THREE.BufferGeometry {
       for (let i = 0; i < 10; i++) P.push(part(sphere(5, 6, 4), 0xf2d27a, { p: [(rnd() - 0.5) * 80, 62, (rnd() - 0.5) * 260] }));
       break;
     case 'barn': {
-      P.push(part(rbox(900, 600, 1200, 30), 0xb8322a, { p: [0, 300, 0] }, 6));
-      P.push(part(cyl(0, 640, 400, 4), 0x5a3020, { p: [0, 800, 0], r: [0, Math.PI / 4, 0], s: [1, 1, 1.4] }, 4));
-      P.push(part(rbox(380, 420, 20, 10), 0x8c2620, { p: [0, 210, 600] }, 2));
-      P.push(part(rbox(20, 420, 22, 6), 0xf6f0e0, { p: [0, 210, 605] }));
-      for (const r of [0.75, -0.75]) P.push(part(rbox(20, 560, 22, 6), 0xf6f0e0, { p: [0, 210, 606], r: [0, 0, r] }));
-      P.push(part(rbox(180, 140, 20, 8), 0xf6f0e0, { p: [0, 750, 600] }, 1));
+      // board-and-batten walls, white trim, a gambrel roof with shingle rows, hay loft and big doors
+      P.push(part(rbox(900, 600, 1200, 20, 4), 0xb8322a, { p: [0, 300, 0] }, 4));
+      for (let x = -420; x <= 420; x += 60) for (const sz of [-1, 1]) P.push(part(rbox(10, 590, 8, 3), 0xa02a22, { p: [x, 300, sz * 603] }));
+      for (let z = -570; z <= 570; z += 60) for (const sx of [-1, 1]) P.push(part(rbox(8, 590, 10, 3), 0xa02a22, { p: [sx * 453, 300, z] }));
+      for (const [sx, sy] of [[-1, 0], [1, 0], [-1, 1], [1, 1]]) P.push(part(rbox(26, 26, 1240, 6), 0xf6f0e0, { p: [sx * 455, sy * 600, 0] }));
+      // gambrel roof: steep lower panels, shallow upper panels, shingle courses
+      for (const sx of [-1, 1]) {
+        P.push(part(rbox(300, 24, 1280, 8), 0x5a3020, { p: [sx * 360, 720, 0], r: [0, 0, sx * -1.0] }, 2));
+        P.push(part(rbox(320, 24, 1280, 8), 0x5a3020, { p: [sx * 130, 905, 0], r: [0, 0, sx * -0.38] }, 2));
+        for (let k = 0; k < 7; k++) P.push(part(rbox(6, 10, 1282, 3), 0x4a2618, { p: [sx * (250 + k * 30), 610 + k * 47 + 120, 0], r: [0, 0, sx * -1.0] }));
+      }
+      P.push(part(rbox(30, 30, 1300, 8), 0x3a1e12, { p: [0, 965, 0] }));
+      // gable end with doors and loft (front face at z = 600)
+      for (const sz of [-1, 1]) P.push(part(cyl(0.01, 450, 340, 4, false), 0xb8322a, { p: [0, 770, sz * 598], r: [0, Math.PI / 4, 0], s: [1, 1, 0.02] }));
+      P.push(part(rbox(380, 420, 20, 10), 0x8c2620, { p: [0, 210, 610] }, 2));
+      for (const x of [-95, 95]) { P.push(part(rbox(20, 420, 24, 6), 0xf6f0e0, { p: [x * 2, 210, 614] })); for (const r of [0.92, -0.92]) P.push(part(rbox(18, 460, 22, 6), 0xf6f0e0, { p: [x, 210, 616], r: [0, 0, r] })); }
+      P.push(part(rbox(400, 22, 26, 6), 0xf6f0e0, { p: [0, 420, 614] }));
+      P.push(part(rbox(180, 140, 20, 8), 0x3a2416, { p: [0, 750, 606] }));
+      P.push(part(rbox(200, 16, 26, 5), 0xf6f0e0, { p: [0, 828, 610] }));
+      P.push(part(rbox(16, 150, 26, 5), 0xf6f0e0, { p: [-98, 750, 610] }));
+      P.push(part(rbox(16, 150, 26, 5), 0xf6f0e0, { p: [98, 750, 610] }));
+      for (let i = 0; i < 12; i++) P.push(part(capsule(3, 50, 6), 0xe6c35c, { p: [-70 + i * 12, 690 + (i % 3) * 6, 618], r: [Math.PI / 2 + 0.6, (rnd() - 0.5), 0] }));
+      P.push(part(cyl(8, 8, 260, 12), 0x333333, { p: [0, 870, 660], r: [Math.PI / 2, 0, 0] }));
+      P.push(part(sphere(30, 16, 12), 0x888888, { p: [0, 870, 780] }));
       break;
     }
     case 'gate':
@@ -225,10 +272,18 @@ function build(kind: PropKind): THREE.BufferGeometry {
       P.push(part(rbox(50, 70, 6, 8), 0x8a9aa4, { p: [40, 18, 0], r: [0, 0, -0.3] }, 1));
       P.push(part(torus(12, 3, 6, 12), WOOD_D, { p: [-42, 260, 0] }));
       break;
-    case 'tree':
-      P.push(part(cyl(60, 90, 700, 12), 0x7a5230, { p: [0, 350, 0] }, 10));
-      for (let i = 0; i < 6; i++) P.push(part(sphere(330, 12, 10), i % 2 ? 0x4f9a35 : GREEN, { p: [Math.cos(i) * 250, 900 + (i % 3) * 180, Math.sin(i) * 250] }, 40));
+    case 'tree': {
+      // a big old oak: flared trunk with roots, a few heavy limbs, a canopy of leafy clumps
+      P.push(part(lathe([[125, 0], [92, 40], [72, 160], [64, 420], [58, 720], [40, 760]], 40), 0x7a5230, { f: 'bark' }, 8));
+      for (let i = 0; i < 6; i++) { const a = (i / 6) * Math.PI * 2 + rnd() * 0.4; P.push(part(capsule(22, 120, 16), 0x6e4a2b, { p: [Math.cos(a) * 95, 14, Math.sin(a) * 95], r: [Math.PI / 2, a + Math.PI / 2, 0], s: [1, 1, 0.6], f: 'bark' }, 4)); }
+      for (let i = 0; i < 5; i++) { const a = (i / 5) * Math.PI * 2 + 0.4; P.push(part(cyl(18, 34, 380, 16), 0x7a5230, { p: [Math.cos(a) * 140, 760, Math.sin(a) * 140], r: [Math.sin(a) * 0.9, 0, -Math.cos(a) * 0.9], f: 'bark' }, 4)); }
+      for (let i = 0; i < 16; i++) {
+        const a = rnd() * Math.PI * 2, rr = 120 + rnd() * 260, y = 860 + rnd() * 420 - rr * 0.35;
+        P.push(part(sphere(170 + rnd() * 90, 18, 14), [0x4f9a35, GREEN, 0x66ad3f, 0x3f8a2e][i % 4], { p: [Math.cos(a) * rr, y, Math.sin(a) * rr], s: [1, 0.78, 1], f: 'leaf' }, 30));
+      }
+      P.push(part(sphere(260, 18, 14), 0x5aa83a, { p: [0, 1240, 0], s: [1, 0.7, 1], f: 'leaf' }, 30));
       break;
+    }
   }
   return merge(P);
 }

@@ -5,6 +5,8 @@ import { makeCart } from '../render/models/carts';
 import { makeChicken, makeHen } from '../render/models/chicken';
 import { critterGeo, type CritterKind } from '../render/models/critters';
 import { ALL_PROPS, propGeo } from '../render/models/props';
+import { skyEnvironment } from '../render/post';
+import { ensureFam } from '../render/clay';
 
 /** `?view=models` (chickens, critters) or `?view=props`: a turntable line-up of every model. */
 export function startViewer(root: HTMLElement, which: string): void {
@@ -16,7 +18,8 @@ export function startViewer(root: HTMLElement, which: string): void {
   root.appendChild(renderer.domElement);
   const scene = new THREE.Scene();
   scene.background = new THREE.Color(0xf6e7c8);
-  scene.add(new THREE.HemisphereLight(0xfff4e0, 0x6a5a40, 1.5));
+  scene.environment = skyEnvironment(renderer, 0x9fd0f0, 0x7a9a50);
+  scene.add(new THREE.HemisphereLight(0xfff4e0, 0x6a5a40, 0.5));
   const sun = new THREE.DirectionalLight(0xfff0d0, 2.4);
   sun.position.set(300, 800, 600);
   sun.castShadow = true;
@@ -55,11 +58,20 @@ export function startViewer(root: HTMLElement, which: string): void {
       scene.add(m); spin.push(m);
     });
     cam.position.set(0, 160, 420); cam.lookAt(0, 20, 40);
+    // ?focus=N: close-up of chicken N (6 = the hen, 7+ = critters)
+    const f = new URLSearchParams(location.search).get('focus');
+    if (f !== null) {
+      const o = spin[+f];
+      const p = o.position;
+      cam.position.set(p.x + 25, p.y + 45, p.z + 85); cam.lookAt(p.x, p.y + 22, p.z);
+    }
   }
+  ensureFam(scene);
   let t = 0;
   const tick = () => {
     t += 1 / 60;
     for (const o of spin) o.rotation.y = 0.5 + Math.sin(t * 0.5) * 0.6;
+    ensureFam(scene);
     rigs.forEach((r, i) => r.setPose((['drive', 'boost', 'hit', 'cheer', 'sad', 'drive', 'run'] as const)[i], t));
     renderer.render(scene, cam);
     requestAnimationFrame(tick);

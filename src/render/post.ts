@@ -11,6 +11,8 @@ export type Quality = 'high' | 'medium' | 'low';
 const KEY = 'cc.quality';
 
 export function getQuality(): Quality {
+  const u = typeof location !== 'undefined' ? new URLSearchParams(location.search).get('quality') : null;
+  if (u === 'high' || u === 'medium' || u === 'low') return u;
   try { const q = localStorage.getItem(KEY); if (q === 'high' || q === 'medium' || q === 'low') return q; } catch { /* */ }
   return 'high';
 }

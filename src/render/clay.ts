@@ -1,5 +1,10 @@
 import * as THREE from 'three';
 import { fbm3, seeded } from './noise';
+import { famId, patchMaterial, type Fam } from './materials';
+
+let detail = true;
+/** Turn procedural surface detail on or off (set before building materials). */
+export function setMaterialDetail(on: boolean): void { if (on !== detail) { detail = on; mats.clear(); } }
 
 let normalTex: THREE.Texture | null = null;
 
@@ -51,8 +56,8 @@ export function clayNormalMap(): THREE.Texture {
 const mats = new Map<string, THREE.MeshStandardMaterial>();
 
 /** Matte clay material in one colour (or vertex colours when color = -1). */
-export function clayMaterial(color: number, opts: { roughness?: number; bumpScale?: number; repeat?: number; transparent?: boolean; opacity?: number } = {}): THREE.MeshStandardMaterial {
-  const key = `${color}|${opts.roughness ?? ''}|${opts.bumpScale ?? ''}|${opts.repeat ?? ''}|${opts.opacity ?? ''}`;
+export function clayMaterial(color: number, opts: { roughness?: number; bumpScale?: number; repeat?: number; transparent?: boolean; opacity?: number; fam?: Fam; attr?: boolean } = {}): THREE.MeshStandardMaterial {
+  const key = `${color}|${opts.roughness ?? ''}|${opts.bumpScale ?? ''}|${opts.repeat ?? ''}|${opts.opacity ?? ''}|${opts.fam ?? ''}|${opts.attr ?? ''}|${detail}`;
   let m = mats.get(key);
   if (m) return m;
   let nm = clayNormalMap();
@@ -63,16 +68,32 @@ export function clayMaterial(color: number, opts: { roughness?: number; bumpScal
     roughness: opts.roughness ?? 0.78,
     metalness: 0,
     normalMap: nm,
-    normalScale: new THREE.Vector2(opts.bumpScale ?? 0.7, opts.bumpScale ?? 0.7),
+    normalScale: new THREE.Vector2((opts.bumpScale ?? 0.7) * 0.45, (opts.bumpScale ?? 0.7) * 0.45),
     transparent: !!opts.transparent,
     opacity: opts.opacity ?? 1,
   });
+  patchMaterial(m, !!opts.attr, famId(opts.fam ?? 'clay'), detail);
   mats.set(key, m);
   return m;
 }
 
 /** The shared vertex-coloured clay material used for merged models. */
-export function vertexClay(): THREE.MeshStandardMaterial { return clayMaterial(-1); }
+export function vertexClay(): THREE.MeshStandardMaterial {
+  const m = clayMaterial(-1, { attr: true });
+  m.side = THREE.DoubleSide; // open shapes (tunnels, buckets, pans) show their insides
+  return m;
+}
+
+/** Give every mesh drawn with a per-vertex-family material a family attribute (clay when absent). */
+export function ensureFam(root: THREE.Object3D): void {
+  root.traverse((o) => {
+    const m = o as THREE.Mesh;
+    if (!m.isMesh || !m.geometry) return;
+    const mat = m.material as THREE.Material;
+    if (!mat?.defines || !('CC_FAM_ATTR' in mat.defines)) return;
+    if (!m.geometry.attributes.fam) m.geometry.setAttribute('fam', new THREE.BufferAttribute(new Float32Array(m.geometry.attributes.position.count), 1));
+  });
+}
 
 /** Push vertices in or out with smooth noise so shapes look hand-squished. Deterministic per seed. */
 export function clayify(geo: THREE.BufferGeometry, amount: number, seed: number, freq = 0.06): THREE.BufferGeometry {

@@ -2,7 +2,7 @@ import * as THREE from 'three';
 import type { Surface, TrackDef } from '../sim/trackDef';
 import type { TrackPath } from '../sim/trackPath';
 import { clayMaterial, vertexClay } from './clay';
-import { cone, merge, part, rbox, cyl, sphere } from './geo';
+import { merge, part, rbox, cyl, sphere } from './geo';
 import { fbm3, seeded } from './noise';
 
 const ROAD: Record<TrackDef['id'], number> = { garden: 0xc79a69, barnyard: 0xae8457, coop: 0xc6a274 };
@@ -102,13 +102,13 @@ export function buildTrackMesh(def: TrackDef, path: TrackPath): THREE.Group {
     const s = path.surfaceAt(t);
     return colorAt(s === 'road' ? base : SURF[s], path.xs[i], path.zs[i]);
   });
-  const roadMesh = new THREE.Mesh(road, clayMaterial(-1, { repeat: 1, bumpScale: 0.9 }));
+  const roadMesh = new THREE.Mesh(road, clayMaterial(-1, { repeat: 1, bumpScale: 0.6, fam: 'soil' }));
   roadMesh.receiveShadow = true;
   group.add(roadMesh);
 
   // kerbs both sides (skipped inside the hen house, whose walls are the edge)
   const kerbs = [strip(path, -1, -2, 26, 7, KERB[def.id]), strip(path, 1, -2, 26, 7, KERB[def.id])];
-  const kerbMesh = new THREE.Mesh(merge(kerbs.map((g) => g.toNonIndexed())), mat);
+  const kerbMesh = new THREE.Mesh(merge(kerbs.map((g) => g.toNonIndexed())), clayMaterial(-1, { fam: 'paint' }));
   kerbMesh.receiveShadow = true;
   group.add(kerbMesh);
 
@@ -176,7 +176,7 @@ export function buildTrackMesh(def: TrackDef, path: TrackPath): THREE.Group {
     for (let i = 0; i < path.n; i++) { minx = Math.min(minx, path.xs[i]); maxx = Math.max(maxx, path.xs[i]); minz = Math.min(minz, path.zs[i]); maxz = Math.max(maxz, path.zs[i]); }
     const pad = 9000;
     const W = maxx - minx + pad * 2, D = maxz - minz + pad * 2;
-    const g = new THREE.PlaneGeometry(W, D, 90, 90);
+    const g = new THREE.PlaneGeometry(W, D, 220, 220);
     g.rotateX(-Math.PI / 2);
     g.translate((minx + maxx) / 2, -1, (minz + maxz) / 2);
     const pos = g.attributes.position as THREE.BufferAttribute;
@@ -196,35 +196,62 @@ export function buildTrackMesh(def: TrackDef, path: TrackPath): THREE.Group {
     g.computeVertexNormals();
     const uvs = g.attributes.uv as THREE.BufferAttribute;
     for (let i = 0; i < uvs.count; i++) uvs.setXY(i, uvs.getX(i) * W / 400, uvs.getY(i) * D / 400);
-    const ground = new THREE.Mesh(g, clayMaterial(-1, { bumpScale: 1 }));
+    const ground = new THREE.Mesh(g, clayMaterial(-1, { bumpScale: 0.5, fam: 'leaf' }));
     ground.receiveShadow = true;
     group.add(ground);
   }
 
-  // grass tufts near the road edges (instanced)
+  // dressing near the road edges: grass tufts, clover, daisies and pebbles (instanced)
   {
-    const tuft = merge([0, 1, 2, 3].map((k) => part(cone(3, 18 + k * 3, 5), k % 2 ? 0x6aaa3f : 0x5c9a35, { p: [Math.cos(k * 1.7) * 4, 9, Math.sin(k * 1.7) * 4], r: [Math.cos(k) * 0.3, 0, Math.sin(k) * 0.3] })));
     const rnd = seeded(def.id.length * 11);
-    const count = Math.floor(path.length / 25);
-    const inst = new THREE.InstancedMesh(tuft, mat, count);
-    const m = new THREE.Matrix4(), q = new THREE.Quaternion(), s = new THREE.Vector3(), p = new THREE.Vector3();
-    let used = 0;
-    for (let k = 0; k < count; k++) {
-      const t = rnd();
-      const c = path.pointAt(t), tg = path.tangentAt(t), w = path.widthAt(t) / 2;
-      if (c.y > 4) continue;
-      const side = rnd() < 0.5 ? -1 : 1;
-      const lat = side * (w + 35 + rnd() * 500);
-      p.set(c.x - tg.z * lat, 0, c.z + tg.x * lat);
-      const pr = path.project({ x: p.x, y: 0, z: p.z }, t);
-      if (pr.onRoad || Math.abs(pr.lateral) < pr.width / 2 + 30) continue;
-      q.setFromAxisAngle(new THREE.Vector3(0, 1, 0), rnd() * 6.28);
-      s.setScalar(0.7 + rnd() * 1.2);
-      m.compose(p, q, s);
-      inst.setMatrixAt(used++, m);
-    }
-    inst.count = used;
-    group.add(inst);
+    const blade = (h: number, lean: number, yaw: number, c: number, x: number, z: number) => {
+      const g = new THREE.ConeGeometry(1.6, h, 4, 3);
+      g.translate(0, h / 2, 0);
+      const pos = g.attributes.position as THREE.BufferAttribute;
+      for (let i = 0; i < pos.count; i++) { const y = pos.getY(i) / h; pos.setX(i, pos.getX(i) * (1.6 - y) + y * y * lean); pos.setZ(i, pos.getZ(i) * 0.35); }
+      g.computeVertexNormals();
+      return part(g, c, { p: [x, 0, z], r: [0, yaw, 0], f: 'veg' });
+    };
+    const greens = [0x6aaa3f, 0x5c9a35, 0x7cbc4a, 0x4f8a2e, 0x8cc456];
+    const tuft = merge(Array.from({ length: 7 }, (_, k) => blade(14 + (k % 4) * 6, (k % 2 ? 1 : -1) * (4 + (k % 3) * 3), k * 0.57, greens[k % 5], Math.cos(k * 2.4) * (2 + k % 3), Math.sin(k * 2.4) * (2 + k % 3))));
+    const clover = merge([
+      ...[0, 1, 2].map((k) => part(sphere(2.6, 5, 3), 0x5f9f3a, { p: [Math.cos(k * 2.1) * 2.6, 1.4, Math.sin(k * 2.1) * 2.6], s: [1, 0.2, 1], f: 'veg' })),
+      ...[0, 1, 2].map((k) => part(sphere(2.4, 5, 3), 0x6aa843, { p: [9 + Math.cos(k * 2.1 + 1) * 2.4, 1.2, 4 + Math.sin(k * 2.1 + 1) * 2.4], s: [1, 0.2, 1], f: 'veg' })),
+    ]);
+    const daisy = merge([
+      part(cyl(0.35, 0.45, 12, 6), 0x5f9f3a, { p: [0, 6, 0], f: 'veg' }),
+      ...Array.from({ length: 10 }, (_, k) => part(rbox(1.6, 0.5, 4.4, 0.25, 1), 0xfbf7ee, { p: [Math.cos(k * 0.628) * 2.6, 12.2, Math.sin(k * 0.628) * 2.6], r: [0, -k * 0.628 + Math.PI / 2, 0], f: 'egg' })),
+      part(sphere(1.4, 12, 8), 0xf2c21c, { p: [0, 12.6, 0], s: [1, 0.6, 1], f: 'veg' }),
+      part(sphere(3, 10, 6), 0x5f9f3a, { p: [3, 1, 2], s: [1, 0.2, 0.5], f: 'veg' }),
+    ]);
+    const pebble = merge([part(sphere(3, 6, 4), 0xa8a196, { p: [0, 0.8, 0], s: [1.3, 0.6, 1], f: 'stone' }, 0.6), part(sphere(2, 5, 3), 0x8c857a, { p: [5, 0.5, 2], s: [1, 0.6, 1.2], f: 'stone' }, 0.4)]);
+    const scatter = (geo: THREE.BufferGeometry, perCm: number, near: number, far: number, smin: number, smax: number, onRoadOk = false) => {
+      const count = Math.floor(path.length * perCm);
+      const inst = new THREE.InstancedMesh(geo, mat, count);
+      const m = new THREE.Matrix4(), q = new THREE.Quaternion(), sc = new THREE.Vector3(), p = new THREE.Vector3();
+      let used = 0;
+      for (let k = 0; k < count; k++) {
+        const t = rnd();
+        const c = path.pointAt(t), tg = path.tangentAt(t), w = path.widthAt(t) / 2;
+        if (c.y > 4) continue;
+        const side = rnd() < 0.5 ? -1 : 1;
+        const lat = onRoadOk ? (rnd() - 0.5) * 2 * (w - 20) : side * (w + near + Math.pow(rnd(), 1.6) * (far - near));
+        p.set(c.x - tg.z * lat, 0, c.z + tg.x * lat);
+        if (!onRoadOk) { const pr = path.project({ x: p.x, y: 0, z: p.z }, t); if (pr.onRoad || Math.abs(pr.lateral) < pr.width / 2 + near - 5) continue; }
+        q.setFromAxisAngle(new THREE.Vector3(0, 1, 0), rnd() * 6.28);
+        sc.setScalar(smin + rnd() * (smax - smin));
+        m.compose(p, q, sc);
+        inst.setMatrixAt(used++, m);
+      }
+      inst.count = used;
+      inst.receiveShadow = true;
+      group.add(inst);
+    };
+    scatter(tuft, 1 / 12, 30, 900, 0.8, 2.2);
+    scatter(clover, 1 / 30, 30, 500, 0.8, 1.5);
+    scatter(daisy, 1 / 45, 35, 600, 0.8, 1.4);
+    scatter(pebble, 1 / 40, 28, 300, 0.6, 1.6);
+    scatter(pebble, 1 / 60, 0, 0, 0.4, 0.9, true);
   }
   return group;
 }
