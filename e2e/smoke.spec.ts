@@ -33,6 +33,16 @@ test('renders a race in split-screen', async ({ page }) => {
   expect(errors).toEqual([]);
 });
 
+test('HUD shows position and lap for both players', async ({ page }) => {
+  await page.goto('?debug=race&track=barnyard&players=2&quality=low');
+  await page.waitForFunction(() => (window as any).__cc?.sim?.race?.phase === 'racing', null, { timeout: 90_000 });
+  await page.waitForFunction(() => (document.querySelector('.cc-hud')?.textContent ?? '').includes('1/3'), null, { timeout: 30_000 });
+  const text = await page.locator('.cc-hud').textContent();
+  expect(text!.match(/\/ 6/g)?.length).toBe(2);
+  expect(text!.match(/1\/3/g)?.length).toBe(2);
+  await page.screenshot({ path: 'e2e/shots/hud-2p.png' });
+});
+
 test('model viewer shows all 6 chickens and carts', async ({ page }) => {
   const errors: string[] = [];
   page.on('pageerror', (e) => errors.push(String(e)));

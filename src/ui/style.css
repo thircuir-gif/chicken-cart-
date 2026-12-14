@@ -1,0 +1,36 @@
+/* Clay UI: chunky rounded type with a pressed-plasticine look. */
+:root {
+  --cc-ink: #3b2414;
+  --cc-cream: #fff4dc;
+  --cc-red: #d8432f;
+  --cc-gold: #f2c84b;
+  --cc-font: "Nunito", "Arial Rounded MT Bold", "Trebuchet MS", "PingFang SC", "Microsoft YaHei", "Noto Sans SC", system-ui, sans-serif;
+}
+.cc-hud { position: absolute; inset: 0; pointer-events: none; font-family: var(--cc-font); color: var(--cc-cream); user-select: none; }
+.cc-vp { position: absolute; left: 0; right: 0; overflow: hidden; }
+.cc-clay {
+  font-weight: 900; letter-spacing: 0.01em;
+  -webkit-text-stroke: 2px var(--cc-ink); paint-order: stroke fill;
+  text-shadow: 0 3px 0 var(--cc-ink), 0 6px 10px rgba(40, 20, 5, 0.35);
+}
+.cc-pos { position: absolute; left: 2.2vmin; top: 1.6vmin; font-size: 7vmin; line-height: 1; }
+.cc-pos small { font-size: 0.45em; margin-left: 0.25em; }
+.cc-lap { position: absolute; right: 2.4vmin; top: 2vmin; font-size: 4.2vmin; }
+.cc-item {
+  position: absolute; left: 50%; top: 1.4vmin; width: 10vmin; height: 10vmin; margin-left: -5vmin;
+  border-radius: 46% 54% 50% 50% / 52% 48% 52% 48%;
+  background: radial-gradient(circle at 35% 30%, #fff8e6, #f0d9a8 60%, #c9a46a);
+  box-shadow: inset 0 -4px 0 rgba(90, 55, 20, 0.35), 0 4px 0 var(--cc-ink), 0 8px 14px rgba(40, 20, 5, 0.3);
+  border: 3px solid var(--cc-ink); display: grid; place-items: center;
+}
+.cc-item svg { width: 76%; height: 76%; }
+.cc-item .cc-charges { position: absolute; right: -0.6vmin; bottom: -0.8vmin; font-size: 3.4vmin; }
+.cc-map { position: absolute; right: 1.6vmin; bottom: 1.6vmin; width: 22vmin; height: 22vmin; filter: drop-shadow(0 3px 0 rgba(59, 36, 20, 0.6)); }
+.cc-center { position: absolute; left: 0; right: 0; top: 38%; text-align: center; font-size: 11vmin; opacity: 0; transform: scale(0.6); transition: opacity 0.12s, transform 0.18s cubic-bezier(0.3, 1.6, 0.5, 1); }
+.cc-center.show { opacity: 1; transform: scale(1); }
+.cc-banner { top: 24%; font-size: 7vmin; color: var(--cc-gold); }
+.cc-wrongway { top: 52%; font-size: 6vmin; color: #ffd2c8; }
+.cc-wrongway.show { animation: cc-flash 0.5s steps(2) infinite; }
+.cc-wob { animation: cc-wob 0.42s steps(5); }
+@keyframes cc-wob { 0% { transform: scale(1.35) rotate(-6deg); } 40% { transform: scale(0.92) rotate(4deg); } 70% { transform: scale(1.08) rotate(-2deg); } 100% { transform: none; } }
+@keyframes cc-flash { 50% { opacity: 0.35; } }

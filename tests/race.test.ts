@@ -120,3 +120,19 @@ describe('race', () => {
     for (const rc of r.racers) expect(rc.finishTime).toBeGreaterThan(0);
   });
 });
+
+describe('lap count', () => {
+  it('a one-lap race (fast mode) finishes after one lap', async () => {
+    const { createRaceSim } = await import('../src/sim/setup');
+    const { TRACKS } = await import('../src/sim/tracks');
+    const { CHICKENS } = await import('../src/data/chickens');
+    const sim = createRaceSim(TRACKS[0], CHICKENS.map((c) => c.id), [0, null, null, null, null, null], 3, true);
+    sim.race.laps = 1;
+    while (sim.race.phase !== 'done' && sim.race.time < 200) sim.race.step(new Map(), 1 / 60);
+    expect(sim.race.phase).toBe('done');
+    const human = sim.race.racers[0];
+    expect(human.finished).toBe(true);
+    expect(human.finishTime).toBeLessThan(70);
+    expect(human.lap).toBe(1);
+  });
+});

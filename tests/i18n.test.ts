@@ -23,7 +23,7 @@ describe('i18n', () => {
   });
   it('t interpolates vars', () => {
     setLang('en');
-    expect(t('lapOf', { n: 2 })).toBe('Lap 2/3');
+    expect(t('lapOf', { n: 2, of: 3 })).toBe('Lap 2/3');
     setLang('zh');
     expect(t('lapOf', { n: 2 })).toContain('2');
     expect(t('lapOf', { n: 2 })).toContain('圈');

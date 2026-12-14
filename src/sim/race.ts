@@ -30,6 +30,8 @@ export class Race {
   time = 0;
   phase: 'countdown' | 'racing' | 'done' = 'countdown';
   countdown = COUNTDOWN;
+  /** Laps to finish (3; fast test mode uses 1). */
+  laps = LAPS;
   events: RaceEvent[] = [];
   drivers = new Map<number, Driver>();
   systems: RaceSystem[] = [];
@@ -150,13 +152,13 @@ export class Race {
     r.progress += d;
     r.onRoad = pr.onRoad;
     if (pr.onRoad && !k.airborne) r.lastRoadT = pr.t;
-    const newLap = Math.min(LAPS, Math.max(1, Math.floor(r.progress) + 1));
+    const newLap = Math.min(this.laps, Math.max(1, Math.floor(r.progress) + 1));
     if (!r.finished && newLap > r.lap) {
       r.lap = newLap;
       this.emit('lap', r.id, newLap);
-      if (newLap === LAPS && !r.finalLapAnnounced) { r.finalLapAnnounced = true; this.emit('finalLap', r.id); }
+      if (newLap === this.laps && this.laps > 1 && !r.finalLapAnnounced) { r.finalLapAnnounced = true; this.emit('finalLap', r.id); }
     }
-    if (!r.finished && r.progress >= LAPS) {
+    if (!r.finished && r.progress >= this.laps) {
       r.finished = true;
       r.finishTime = this.time - COUNTDOWN;
       this.emit('finish', r.id);
@@ -198,7 +200,7 @@ export class Race {
       // estimate times for anyone still racing
       for (const r of this.racers) if (!r.finished) {
         const raced = this.time - COUNTDOWN;
-        const frac = Math.max(0.05, (r.progress + 0.05) / LAPS);
+        const frac = Math.max(0.05, (r.progress + 0.05) / this.laps);
         r.finishTime = Math.max(raced + 0.5, raced / frac);
         r.finished = true;
       }

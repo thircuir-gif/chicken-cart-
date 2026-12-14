@@ -4,6 +4,7 @@ import { CHICKENS } from '../data/chickens';
 import { RaceView } from '../render/raceView';
 import { createRaceSim } from '../sim/setup';
 import { TRACKS } from '../sim/tracks';
+import { Hud } from '../ui/hud';
 
 /** `?debug=race&track=garden&players=2[&auto=1]` jumps straight into a race (dev + tests). */
 export function startDebugRace(root: HTMLElement, params: URLSearchParams): void {
@@ -14,7 +15,10 @@ export function startDebugRace(root: HTMLElement, params: URLSearchParams): void
   const canvas = document.createElement('canvas');
   canvas.style.cssText = 'display:block;width:100vw;height:100vh';
   root.appendChild(canvas);
-  const view = new RaceView(canvas, sim, humans.flatMap((h, i) => (h === null ? [] : [i])));
+  const humanIds = humans.flatMap((h, i) => (h === null ? [] : [i]));
+  const view = new RaceView(canvas, sim, humanIds);
+  root.style.cssText = 'position:relative;width:100vw;height:100vh';
+  const hud = new Hud(root, sim.race, humanIds);
   const fit = () => view.resize(window.innerWidth, window.innerHeight);
   fit();
   window.addEventListener('resize', fit);
@@ -27,9 +31,10 @@ export function startDebugRace(root: HTMLElement, params: URLSearchParams): void
   }, () => {
     const now = performance.now();
     view.render(Math.min(0.1, (now - last) / 1000));
+    hud.update();
     last = now;
     sim.race.events.length = 0;
   });
   loop.start();
-  (window as unknown as { __cc: unknown }).__cc = { sim, view, loop };
+  (window as unknown as { __cc: unknown }).__cc = { sim, view, loop, hud };
 }
