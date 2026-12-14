@@ -36,6 +36,8 @@ export class Race {
   /** Hook for item use (set by the items module). */
   onUseItem: ((race: Race, r: Racer) => void) | null = null;
   rng: () => number;
+  /** When true the computer drives everyone, humans included (demo / fast mode). */
+  autoDrive = false;
   private allHumansDoneAt = -1;
   private lastCount = 4;
 
@@ -96,7 +98,7 @@ export class Race {
     }
     let input: PlayerInput;
     const driver = this.drivers.get(r.id);
-    if (r.human !== null && !r.finished) input = inputs.get(r.id) ?? NO_INPUT;
+    if (r.human !== null && !r.finished && !this.autoDrive) input = inputs.get(r.id) ?? NO_INPUT;
     else input = driver ? driver.input(this, r) : (inputs.get(r.id) ?? NO_INPUT);
 
     if (input.item && this.onUseItem && !r.finished) this.onUseItem(this, r);
