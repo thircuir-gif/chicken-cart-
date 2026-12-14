@@ -10,6 +10,8 @@ import { RaceView } from './render/raceView';
 import { gpPoints, gpStandings } from './sim/grandPrix';
 import { createRaceSim, type RaceSim } from './sim/setup';
 import { loadDiff, loadView, saveDiff, saveView } from './ui/prefs';
+import { isTouchDevice, vibrate } from './core/touch';
+import { TouchPad } from './ui/touchPad';
 import { nextView, type ViewMode } from './render/cameras';
 import type { Difficulty } from './sim/difficulty';
 import { TRACKS } from './sim/tracks';
@@ -19,7 +21,10 @@ import './ui/style.css';
 
 export type Screen = 'title' | 'players' | 'mode' | 'track' | 'select' | 'race' | 'results' | 'podium';
 
-type RaceRun = { sim: RaceSim; view: RaceView; hud: Hud; input: Input; loop: Loop; canvas: HTMLCanvasElement; doneAt: number; humans: number[] };
+type RaceRun = { sim: RaceSim; view: RaceView; hud: Hud; input: Input; loop: Loop; canvas: HTMLCanvasElement; doneAt: number; humans: number[]; pad: TouchPad | null };
+
+/** Race events that buzz the phone of the player they happen to. */
+const BUZZ = new Set(['bump', 'hit', 'beeHit', 'henPeck', 'eggCrack']);
 
 const TRACK_KEYS: [StringKey, StringKey][] = [['trackGarden', 'trackGardenDesc'], ['trackBarnyard', 'trackBarnyardDesc'], ['trackCoop', 'trackCoopDesc']];
 
@@ -31,6 +36,8 @@ export class App {
   private stage: MenuStage | null = null;
   private stageCanvas: HTMLCanvasElement | null = null;
   private run: RaceRun | null = null;
+  private touch = false;
+  private portrait: () => boolean = () => false;
   private unNav: (() => void) | null = null;
   private pauseEl: HTMLElement | null = null;
   private readonly fast: boolean;
@@ -43,6 +50,18 @@ export class App {
     if (lang === 'en' || lang === 'zh') setLang(lang);
     this.seed = this.fast ? 7 : (Date.now() % 100000);
     root.style.cssText = 'position:fixed;inset:0;overflow:hidden';
+    this.touch = isTouchDevice();
+    if (this.touch) {
+      root.classList.add('cc-touchdev');
+      this.state.players = 1;
+      // phones are raced sideways: a clay card covers the screen upright, and pauses a running race
+      const rot = el('div', 'cc-rotate cc-clay', escape(t('rotatePhone')));
+      root.appendChild(rot);
+      onLangChange(() => { rot.textContent = t('rotatePhone'); });
+      const mq = typeof matchMedia !== 'undefined' ? matchMedia('(orientation: portrait)') : null;
+      mq?.addEventListener?.('change', () => { if (mq.matches && this.run && !this.run.loop.paused) this.pause(); });
+      this.portrait = () => !!mq?.matches;
+    }
     this.ui = el('div');
     root.appendChild(this.ui);
     onLangChange(() => { document.title = t('title'); if (this.screen !== 'race') this.go(this.screen); else if (this.pauseEl) this.showPause(); });
@@ -157,7 +176,7 @@ export class App {
     const col = el('div', 'cc-col');
     col.append(
       button(t('onePlayer'), () => { this.state.players = 1; this.go('mode'); }, { cls: this.state.players === 1 ? 'cc-sel' : '' }),
-      button(t('twoPlayers'), () => { this.state.players = 2; this.go('mode'); }, { cls: this.state.players === 2 ? 'cc-sel' : '' }),
+      button(t('twoPlayers'), () => { this.state.players = 2; this.go('mode'); }, { cls: this.state.players === 2 ? 'cc-sel' : '', disabled: this.touch, sub: this.touch ? t('onePlayerPerPhone') : undefined }),
       button(t('back'), () => this.go('title'), { cls: 'cc-small' }),
     );
     s.append(heading('players'), col);
@@ -255,6 +274,8 @@ export class App {
     const hud = new Hud(this.ui, sim.race, humanIds);
     humanIds.forEach((_, p) => view.setView(p, loadView(p)));
     const input = new Input(window);
+    const pad = this.touch ? new TouchPad(this.ui) : null;
+    input.attachTouch(pad);
     const sub = this.fast ? 6 : 1;
     let last = performance.now();
     const loop = new Loop((dt) => {
@@ -272,7 +293,8 @@ export class App {
       for (let k = 0; k < sub; k++) sim.race.step(inputs, dt);
     }, () => {
       const now = performance.now();
-      if (input.pausePressed()) { if (loop.paused) this.resume(); else this.pause(); }
+      if (input.pausePressed() || pad?.takePause()) { if (loop.paused) this.resume(); else this.pause(); }
+      if (pad) for (const e of sim.race.events) if (e.racer === humanIds[0] && BUZZ.has(e.type)) { vibrate(30); break; }
       view.render(loop.paused ? 0 : Math.min(0.1, (now - last) / 1000));
       hud.update();
       last = now;
@@ -284,9 +306,10 @@ export class App {
         else if (now - this.run.doneAt > (this.fast ? 300 : 1500)) this.finishRace();
       }
     });
-    this.run = { sim, view, hud, input, loop, canvas, doneAt: -1, humans: humanIds };
+    this.run = { sim, view, hud, input, loop, canvas, doneAt: -1, humans: humanIds, pad };
     audio.music.play((['garden', 'barnyard', 'coop'] as const)[this.state.track]);
     this.fit();
+    if (this.portrait()) this.pause();
     loop.start();
     this.expose();
   }
@@ -295,6 +318,7 @@ export class App {
     if (!this.run) return;
     this.run.loop.paused = true;
     this.run.input.releaseAll();
+    this.run.pad?.releaseAll();
     audio.stopEngines();
     this.showPause();
   }
@@ -304,6 +328,7 @@ export class App {
     this.pauseEl?.remove(); this.pauseEl = null;
     this.unNav?.(); this.unNav = null;
     this.run.input.releaseAll();
+    this.run.pad?.releaseAll();
     this.run.loop.paused = false;
   }
 
@@ -340,6 +365,7 @@ export class App {
     this.run.loop.stop();
     audio.stopEngines();
     this.run.input.dispose();
+    this.run.pad?.dispose();
     this.run.hud.dispose();
     this.run.view.dispose();
     this.run.canvas.remove();

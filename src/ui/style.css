@@ -91,3 +91,32 @@
 .cc-diff .cc-btn { flex: 1; }
 .cc-diff-desc { font-size: 2vmin; margin: 0; opacity: 0.85; min-height: 2.4em; }
 .cc-controls { font-size: 1.8vmin; margin: 0; opacity: 0.75; }
+
+/* ---------- phones ---------- */
+.cc-touchdev, .cc-touchdev * { -webkit-user-select: none; user-select: none; -webkit-touch-callout: none; -webkit-tap-highlight-color: transparent; }
+.cc-touchdev .cc-btn { min-height: 48px; }
+.cc-touch { position: fixed; inset: 0; pointer-events: none; z-index: 5;
+  padding: max(10px, env(safe-area-inset-top)) max(14px, env(safe-area-inset-right)) max(12px, env(safe-area-inset-bottom)) max(14px, env(safe-area-inset-left)); }
+.cc-tbtn { pointer-events: auto; touch-action: none; display: flex; align-items: center; justify-content: center; border-radius: 50%;
+  background: rgba(255, 246, 226, 0.42); border: 3px solid rgba(80, 50, 30, 0.45); color: #4a2e1c; font-weight: 800;
+  box-shadow: 0 4px 0 rgba(60, 35, 20, 0.35); backdrop-filter: blur(2px); transition: transform 0.06s, background 0.06s; }
+.cc-tbtn.down { transform: translateY(3px) scale(0.94); background: rgba(255, 220, 150, 0.7); box-shadow: 0 1px 0 rgba(60, 35, 20, 0.35); }
+.cc-tbig { width: max(64px, 19vmin); height: max(64px, 19vmin); font-size: max(22px, 6vmin); }
+.cc-tmid { width: max(64px, 15vmin); height: max(64px, 15vmin); font-size: max(13px, 3.2vmin); }
+.cc-tsmall { width: max(48px, 11vmin); height: max(48px, 11vmin); font-size: max(13px, 3vmin); }
+.cc-tdrift { background: rgba(255, 190, 120, 0.45); }
+.cc-tleft { position: absolute; left: max(14px, env(safe-area-inset-left)); bottom: max(14px, env(safe-area-inset-bottom)); display: flex; gap: 3vmin; }
+.cc-tright { position: absolute; right: max(14px, env(safe-area-inset-right)); bottom: max(14px, env(safe-area-inset-bottom));
+  display: grid; grid-template-columns: auto auto; grid-template-rows: auto auto; gap: 2vmin; align-items: end; }
+.cc-tright [data-k="item"] { grid-column: 1; grid-row: 1; }
+.cc-tright [data-k="brake"] { grid-column: 1; grid-row: 2; }
+.cc-tright [data-k="drift"] { grid-column: 2; grid-row: 1 / span 2; align-self: center; }
+.cc-ttop { position: absolute; top: calc(max(10px, env(safe-area-inset-top)) + 9vmin); right: max(14px, env(safe-area-inset-right)); display: flex; gap: 2vmin; }
+/* on phones the mini-map moves up under the position so the right thumb has room */
+.cc-touchdev .cc-map { right: auto; bottom: auto; left: max(14px, env(safe-area-inset-left)); top: 11vmin; width: 26vmin; height: 26vmin; }
+.cc-touchdev .cc-viewname { bottom: auto; top: 26vmin; }
+.cc-rotate { display: none; }
+@media (orientation: portrait) {
+  .cc-touchdev .cc-rotate { display: flex; position: fixed; inset: 0; z-index: 50; align-items: center; justify-content: center; text-align: center;
+    padding: 10vmin; font-size: 7vmin; background: #f3e2c2; color: #4a2e1c; }
+}

@@ -1,3 +1,4 @@
+import { isTouchDevice } from '../core/touch';
 import * as THREE from 'three';
 import { EffectComposer } from 'three/examples/jsm/postprocessing/EffectComposer.js';
 import { RenderPass } from 'three/examples/jsm/postprocessing/RenderPass.js';
@@ -14,7 +15,8 @@ export function getQuality(): Quality {
   const u = typeof location !== 'undefined' ? new URLSearchParams(location.search).get('quality') : null;
   if (u === 'high' || u === 'medium' || u === 'low') return u;
   try { const q = localStorage.getItem(KEY); if (q === 'high' || q === 'medium' || q === 'low') return q; } catch { /* */ }
-  return 'high';
+  // phones start on Low until the player picks something else
+  return isTouchDevice() ? 'low' : 'high';
 }
 export function setQuality(q: Quality): void { try { localStorage.setItem(KEY, q); } catch { /* */ } }
 

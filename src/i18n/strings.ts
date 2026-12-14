@@ -98,6 +98,12 @@ const en = {
   viewFar: 'Far view',
   viewHigh: 'High view',
   viewEyes: 'Chicken eyes',
+  touchBrake: 'Brake',
+  touchItem: 'Item',
+  touchDrift: 'Drift',
+  touchView: 'View',
+  rotatePhone: 'Turn your phone sideways to race!',
+  onePlayerPerPhone: 'One player per phone',
 };
 
 export type StringKey = keyof typeof en;
@@ -202,6 +208,12 @@ const zh: Record<StringKey, string> = {
   viewFar: '远景视角',
   viewHigh: '高空视角',
   viewEyes: '小鸡视角',
+  touchBrake: '刹车',
+  touchItem: '道具',
+  touchDrift: '漂移',
+  touchView: '视角',
+  rotatePhone: '把手机横过来才能比赛！',
+  onePlayerPerPhone: '每部手机一位玩家',
 };
 
 export const STRINGS = { en, zh } as const;

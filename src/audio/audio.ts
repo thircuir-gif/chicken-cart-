@@ -53,9 +53,12 @@ export class Audio {
     const once = () => {
       target.removeEventListener('pointerdown', once);
       target.removeEventListener('keydown', once);
+      target.removeEventListener('touchend', once);
       this.unlock();
     };
     target.addEventListener('pointerdown', once);
+    // iOS only lets sound start from a touch that ends
+    target.addEventListener('touchend', once);
     target.addEventListener('keydown', once);
   }
 

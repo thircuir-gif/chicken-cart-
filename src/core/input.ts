@@ -1,3 +1,5 @@
+import type { TouchSource } from './touch';
+
 export type PlayerInput = {
   steer: number;    // -1 left .. 1 right
   throttle: number; // 0..1
@@ -27,6 +29,7 @@ export class Input {
   private padViewLatched = [false, false];
   private pauseLatched = false;
   private pauseQueued = false;
+  private touch: TouchSource | null = null;
   private onDown = (e: Event) => {
     const code = (e as KeyboardEvent).code;
     if (GAME_KEYS.has(code) && (e as KeyboardEvent).preventDefault) (e as KeyboardEvent).preventDefault();
@@ -81,8 +84,20 @@ export class Input {
       if (pause && !this.pauseLatched) this.pauseQueued = true;
       this.pauseLatched = pause;
     }
+    if (this.touch && player === 0) {
+      const ts = this.touch.state;
+      steer = Math.max(-1, Math.min(1, steer + (ts.right ? 1 : 0) - (ts.left ? 1 : 0)));
+      if (ts.brake) { brake = 1; throttle = 0; } else throttle = Math.max(throttle, 1);
+      drift = drift || ts.drift;
+      lookBack = lookBack || ts.look;
+      if (this.touch.takeItem()) item = true;
+      if (this.touch.takeView()) view = true;
+    }
     return { steer, throttle, brake, item, lookBack, drift, view };
   }
+
+  /** Phone buttons drive player 1, with auto-gas. Pass null to detach. */
+  attachTouch(pad: TouchSource | null): void { this.touch = pad; }
 
   pausePressed(): boolean {
     const p = this.pauseQueued;
