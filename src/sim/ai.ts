@@ -108,6 +108,6 @@ export class AiDriver implements Driver {
       this.itemHeld = 0;
     }
     void this.racerId;
-    return { steer, throttle, brake, item, lookBack: false };
+    return { steer, throttle, brake, item, lookBack: false, drift: false, view: false };
   }
 }

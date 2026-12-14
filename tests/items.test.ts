@@ -38,7 +38,7 @@ describe('items', () => {
     for (let i = 2; i < 6; i++) placeAt(race, i, 0.1 + i * 0.02);
     race.racers.forEach((r) => { r.progress = r.id === 0 ? 0.5 : r.id === 1 ? 0.51 : 0.1; r.t = r.progress; });
     race.racers[0].heldItem = 'bee';
-    race.step(new Map([[0, { steer: 0, throttle: 0, brake: 0, item: true, lookBack: false }]]), 1 / 60);
+    race.step(new Map([[0, { steer: 0, throttle: 0, brake: 0, item: true, lookBack: false, drift: false, view: false }]]), 1 / 60);
     expect(race.racers[0].heldItem).toBeNull();
     expect(items.projectiles).toHaveLength(1);
     stepN(race, 1.2);
@@ -51,7 +51,7 @@ describe('items', () => {
     placeAt(race, 0, 0.95);
     race.racers[0].progress = 2.9; // clear leader
     race.racers[0].heldItem = 'bee';
-    race.step(new Map([[0, { steer: 0, throttle: 0, brake: 0, item: true, lookBack: false }]]), 1 / 60);
+    race.step(new Map([[0, { steer: 0, throttle: 0, brake: 0, item: true, lookBack: false, drift: false, view: false }]]), 1 / 60);
     const b = items.projectiles[0];
     const v0 = { ...b.vel };
     stepN(race, 1);
@@ -63,7 +63,7 @@ describe('items', () => {
     const { race, items } = setup();
     placeAt(race, 0, 0.3);
     race.racers[0].heldItem = 'muck';
-    race.step(new Map([[0, { steer: 0, throttle: 0, brake: 0, item: true, lookBack: false }]]), 1 / 60);
+    race.step(new Map([[0, { steer: 0, throttle: 0, brake: 0, item: true, lookBack: false, drift: false, view: false }]]), 1 / 60);
     expect(items.projectiles).toHaveLength(1);
     const m = items.projectiles[0];
     race.racers[2].kart.pos = { ...m.pos };
@@ -76,7 +76,7 @@ describe('items', () => {
     const { race, items } = setup();
     placeAt(race, 0, 0.3);
     race.racers[0].heldItem = 'muck';
-    race.step(new Map([[0, { steer: 0, throttle: 0, brake: 0, item: true, lookBack: false }]]), 1 / 60);
+    race.step(new Map([[0, { steer: 0, throttle: 0, brake: 0, item: true, lookBack: false, drift: false, view: false }]]), 1 / 60);
     race.racers[0].kart.pos = { ...items.projectiles[0].pos };
     race.step(new Map(), 1 / 60);
     expect(race.racers[0].kart.slipTimer).toBe(0);
@@ -86,7 +86,7 @@ describe('items', () => {
     const { race, items } = setup();
     placeAt(race, 0, 0.3);
     race.racers[0].heldItem = 'muck';
-    race.step(new Map([[0, { steer: 0, throttle: 0, brake: 0, item: true, lookBack: false }]]), 1 / 60);
+    race.step(new Map([[0, { steer: 0, throttle: 0, brake: 0, item: true, lookBack: false, drift: false, view: false }]]), 1 / 60);
     placeAt(race, 0, 0.8);
     stepN(race, 19);
     expect(items.projectiles).toHaveLength(1);
@@ -96,7 +96,7 @@ describe('items', () => {
   it('rocket boosts strongly', () => {
     const { race } = setup();
     race.racers[0].heldItem = 'rocket';
-    race.step(new Map([[0, { steer: 0, throttle: 1, brake: 0, item: true, lookBack: false }]]), 1 / 60);
+    race.step(new Map([[0, { steer: 0, throttle: 1, brake: 0, item: true, lookBack: false, drift: false, view: false }]]), 1 / 60);
     expect(race.racers[0].kart.boostTimer).toBeGreaterThan(1.4);
     expect(race.racers[0].kart.boostPower).toBeCloseTo(1.6);
   });
@@ -104,7 +104,7 @@ describe('items', () => {
     const { race } = setup();
     const r = race.racers[0];
     r.heldItem = 'goldenWorm';
-    const press = new Map([[0, { steer: 0, throttle: 1, brake: 0, item: true, lookBack: false }]]);
+    const press = new Map([[0, { steer: 0, throttle: 1, brake: 0, item: true, lookBack: false, drift: false, view: false }]]);
     let boosts = 0;
     for (let i = 0; i < 4; i++) {
       race.events.length = 0;

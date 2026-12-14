@@ -89,7 +89,7 @@ export class RaceView {
     this.scene.add(this.fx.group);
 
     for (const r of sim.race.racers) this.karts.push(this.makeKart(r));
-    this.cams = humanRacers.map((id) => ({ racer: id, post: null, cam: new THREE.PerspectiveCamera(62, 1, 3, 22000), pos: new THREE.Vector3(), look: new THREE.Vector3(), heading: 0, ready: false, lookBack: false }));
+    this.cams = humanRacers.map((id) => ({ racer: id, post: null, cam: new THREE.PerspectiveCamera(62, 1, 3, 22000), pos: new THREE.Vector3(), look: new THREE.Vector3(), heading: 0, ready: false, lookBack: false, drift: false, view: false }));
 
     const ents = sim.entities;
     const mat = vertexClay();

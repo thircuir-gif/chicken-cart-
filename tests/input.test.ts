@@ -77,4 +77,39 @@ describe('input', () => {
     expect(inp.pausePressed()).toBe(true);
     expect(inp.pausePressed()).toBe(false);
   });
+  it('view press latches once per player', () => {
+    const t = new FakeTarget(); const inp = new Input(t, () => []);
+    key(t, 'keydown', 'KeyE');
+    expect(inp.read(0).view).toBe(true);
+    expect(inp.read(0).view).toBe(false);
+    expect(inp.read(1).view).toBe(false);
+    key(t, 'keydown', 'Period');
+    expect(inp.read(1).view).toBe(true);
+    expect(inp.read(0).view).toBe(false);
+  });
+  it('drift is held per player', () => {
+    const t = new FakeTarget(); const inp = new Input(t, () => []);
+    key(t, 'keydown', 'ShiftLeft');
+    expect(inp.read(0).drift).toBe(true);
+    expect(inp.read(0).drift).toBe(true);
+    expect(inp.read(1).drift).toBe(false);
+    key(t, 'keyup', 'ShiftLeft');
+    expect(inp.read(0).drift).toBe(false);
+    key(t, 'keydown', 'AltRight');
+    expect(inp.read(1).drift).toBe(true);
+    expect(inp.read(0).drift).toBe(false);
+  });
+  it('gamepad button 3 cycles view, button 5 drifts, button 2 is item', () => {
+    const t = new FakeTarget();
+    let btn: Record<number, number> = { 3: 1 };
+    const inp = new Input(t, () => [pad([0, 0], btn)]);
+    expect(inp.read(0).view).toBe(true);
+    expect(inp.read(0).view).toBe(false);
+    btn = { 5: 1 };
+    const r = inp.read(0);
+    expect(r.drift).toBe(true);
+    expect(r.item).toBe(false);
+    btn = { 2: 1 };
+    expect(inp.read(0).item).toBe(true);
+  });
 });
