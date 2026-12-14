@@ -10,10 +10,11 @@ import { propGeo, propScale } from './models/props';
 import { buildTrackMesh } from './trackMesh';
 import { Fx } from './fx';
 import { merge, part, sphere } from './geo';
+import { PostFx, getQuality, skyEnvironment, type Quality } from './post';
 import type { PropKind } from '../sim/trackDef';
 
 type KartView = { root: THREE.Group; body: THREE.Group; cart: CartRig; chicken: ChickenRig; hand: THREE.Mesh; shadow: THREE.Mesh };
-type Cam = { racer: number; cam: THREE.PerspectiveCamera; pos: THREE.Vector3; look: THREE.Vector3; heading: number; ready: boolean; lookBack: boolean };
+type Cam = { racer: number; post: PostFx | null; cam: THREE.PerspectiveCamera; pos: THREE.Vector3; look: THREE.Vector3; heading: number; ready: boolean; lookBack: boolean };
 
 const BIG_SHADOW: Set<PropKind> = new Set(['cabbage', 'tomatoPlant', 'sunflower', 'wateringCan', 'tractor', 'tyre', 'hayBale', 'barn', 'silo', 'cornStalk', 'tree', 'pumpkin', 'boot', 'bucket', 'coop', 'fencePost', 'banner', 'seedSack', 'trough', 'lettuce']);
 
@@ -34,12 +35,14 @@ export class RaceView {
   private hens = new Map<number, ChickenRig>();
   private shots = new Map<number, THREE.Mesh>();
   private w = 1; private h = 1;
+  readonly quality: Quality;
 
-  constructor(canvas: HTMLCanvasElement, private sim: RaceSim, humanRacers: number[]) {
+  constructor(canvas: HTMLCanvasElement, private sim: RaceSim, humanRacers: number[], quality: Quality = getQuality()) {
+    this.quality = quality;
     this.renderer = new THREE.WebGLRenderer({ canvas, antialias: true, powerPreference: 'high-performance' });
     this.renderer.setPixelRatio(Math.min(window.devicePixelRatio, 1.5));
     this.renderer.shadowMap.enabled = true;
-    this.renderer.shadowMap.type = THREE.PCFSoftShadowMap;
+    this.renderer.shadowMap.type = quality === 'low' ? THREE.PCFShadowMap : THREE.VSMShadowMap;
     this.renderer.toneMapping = THREE.ACESFilmicToneMapping;
     this.renderer.toneMappingExposure = 1.05;
     this.renderer.outputColorSpace = THREE.SRGBColorSpace;
@@ -48,14 +51,18 @@ export class RaceView {
     const def = sim.def;
     this.scene.background = new THREE.Color(def.sky);
     this.scene.fog = new THREE.Fog(def.sky, 4000, 17000);
-    this.scene.add(new THREE.HemisphereLight(0xfff4e0, 0x6a5a40, 1.5));
-    this.sun = new THREE.DirectionalLight(0xfff0d0, 2.4);
+    this.scene.environment = skyEnvironment(this.renderer, def.sky, def.ground);
+    this.scene.environmentIntensity = 0.9;
+    this.scene.add(new THREE.HemisphereLight(0xfff4e0, 0x6a5a40, 0.55));
+    this.sun = new THREE.DirectionalLight(0xffe6c0, 2.6);
     this.sun.castShadow = true;
     this.sun.shadow.mapSize.set(2048, 2048);
     const sc = this.sun.shadow.camera;
     sc.left = -1400; sc.right = 1400; sc.top = 1400; sc.bottom = -1400; sc.near = 10; sc.far = 6000;
-    this.sun.shadow.bias = -0.0008;
-    this.sun.shadow.normalBias = 2;
+    this.sun.shadow.bias = -0.0004;
+    this.sun.shadow.normalBias = 1.5;
+    this.sun.shadow.radius = 7;
+    this.sun.shadow.blurSamples = 16;
     this.scene.add(this.sun, this.sun.target);
 
     this.scene.add(buildTrackMesh(def, sim.path));
@@ -64,7 +71,7 @@ export class RaceView {
     this.scene.add(this.fx.group);
 
     for (const r of sim.race.racers) this.karts.push(this.makeKart(r));
-    this.cams = humanRacers.map((id) => ({ racer: id, cam: new THREE.PerspectiveCamera(70, 1, 2, 22000), pos: new THREE.Vector3(), look: new THREE.Vector3(), heading: 0, ready: false, lookBack: false }));
+    this.cams = humanRacers.map((id) => ({ racer: id, post: null, cam: new THREE.PerspectiveCamera(62, 1, 3, 22000), pos: new THREE.Vector3(), look: new THREE.Vector3(), heading: 0, ready: false, lookBack: false }));
 
     const ents = sim.entities;
     const mat = vertexClay();
@@ -135,7 +142,11 @@ export class RaceView {
     this.w = w; this.h = h;
     this.renderer.setSize(w, h, false);
     const vh = this.cams.length === 2 ? h / 2 : h;
-    for (const c of this.cams) { c.cam.aspect = w / Math.max(1, vh); c.cam.updateProjectionMatrix(); }
+    for (const c of this.cams) {
+      c.cam.aspect = w / Math.max(1, vh); c.cam.updateProjectionMatrix();
+      if (!c.post) c.post = new PostFx(this.renderer, this.scene, c.cam, this.quality, w, vh);
+      else c.post.setSize(w, vh);
+    }
   }
 
   setLookBack(viewport: number, on: boolean): void { if (this.cams[viewport]) this.cams[viewport].lookBack = on; }
@@ -248,7 +259,8 @@ export class RaceView {
       const k = race.racers[c.racer].kart;
       this.sun.position.set(k.pos.x + 1500, k.pos.y + 3000, k.pos.z + 900);
       this.sun.target.position.set(k.pos.x, k.pos.y, k.pos.z);
-      this.renderer.render(this.scene, c.cam);
+      if (c.post) { c.post.setFocus(c.cam.position.distanceTo(new THREE.Vector3(k.pos.x, k.pos.y + 20, k.pos.z))); c.post.render(dt, this.time); }
+      else this.renderer.render(this.scene, c.cam);
     });
     this.renderer.setScissorTest(false);
   }
@@ -271,7 +283,7 @@ export class RaceView {
     const look = new THREE.Vector3(k.pos.x + fx * 70, k.pos.y + 20, k.pos.z + fz * 70);
     if (!c.ready || c.lookBack) { c.pos.copy(want); c.look.copy(look); c.ready = true; }
     else { c.pos.lerp(want, 1 - Math.exp(-10 * dt)); c.look.lerp(look, 1 - Math.exp(-14 * dt)); }
-    const fov = k.boostTimer > 0 ? 80 : 70;
+    const fov = k.boostTimer > 0 ? 72 : 62;
     if (Math.abs(c.cam.fov - fov) > 0.1) { c.cam.fov += (fov - c.cam.fov) * (1 - Math.exp(-6 * dt)); c.cam.updateProjectionMatrix(); }
     c.cam.position.copy(c.pos);
     c.cam.lookAt(c.look);
