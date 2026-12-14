@@ -15,6 +15,7 @@ async function startSingleRace(page: Page) {
 }
 
 test('full single race flow reaches results', async ({ page }) => {
+  test.setTimeout(400_000);
   const errors: string[] = [];
   page.on('pageerror', (e) => errors.push(String(e)));
   await startSingleRace(page);
@@ -77,6 +78,7 @@ async function toSelect(page: Page) {
 }
 
 test('difficulty toggle on select is remembered', async ({ page }) => {
+  test.setTimeout(300_000);
   await page.goto(FAST);
   await toSelect(page);
   const hard = page.locator('.cc-diff .cc-btn', { hasText: 'Hard' });

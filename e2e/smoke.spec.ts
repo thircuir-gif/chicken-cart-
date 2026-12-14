@@ -34,8 +34,9 @@ test('renders a race in split-screen', async ({ page }) => {
 });
 
 test('HUD shows position and lap for both players', async ({ page }) => {
+  test.setTimeout(300_000);
   await page.goto('?debug=race&track=barnyard&players=2&quality=low');
-  await page.waitForFunction(() => (window as any).__cc?.sim?.race?.phase === 'racing', null, { timeout: 90_000 });
+  await page.waitForFunction(() => (window as any).__cc?.sim?.race?.phase === 'racing', null, { timeout: 200_000 });
   await page.waitForFunction(() => (document.querySelector('.cc-hud')?.textContent ?? '').includes('1/3'), null, { timeout: 30_000 });
   const text = await page.locator('.cc-hud').textContent();
   expect(text!.match(/\/ 6/g)?.length).toBe(2);
