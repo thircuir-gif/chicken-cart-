@@ -34,3 +34,54 @@
 .cc-wob { animation: cc-wob 0.42s steps(5); }
 @keyframes cc-wob { 0% { transform: scale(1.35) rotate(-6deg); } 40% { transform: scale(0.92) rotate(4deg); } 70% { transform: scale(1.08) rotate(-2deg); } 100% { transform: none; } }
 @keyframes cc-flash { 50% { opacity: 0.35; } }
+
+/* ---------- menus ---------- */
+.cc-stage { position: fixed; inset: 0; width: 100vw; height: 100vh; display: block; }
+.cc-screen { position: fixed; inset: 0; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 2.2vmin; font-family: var(--cc-font); color: var(--cc-cream); pointer-events: none; }
+.cc-screen > * { pointer-events: auto; }
+.cc-title { font-size: 13vmin; line-height: 0.95; margin: 0; color: var(--cc-gold); transform: rotate(-3deg); }
+.cc-h { font-size: 6vmin; margin: 0 0 1vmin; }
+.cc-sub { font-size: 3.2vmin; margin: 0; }
+.cc-hint { font-size: 2.6vmin; opacity: 0.95; animation: cc-pulse 1.4s ease-in-out infinite; }
+@keyframes cc-pulse { 50% { opacity: 0.55; } }
+.cc-row { display: flex; gap: 2vmin; flex-wrap: wrap; justify-content: center; }
+.cc-col { display: flex; flex-direction: column; gap: 1.6vmin; align-items: stretch; min-width: 40vmin; }
+.cc-btn {
+  font: 900 3.4vmin var(--cc-font); color: var(--cc-ink); cursor: pointer;
+  padding: 1.6vmin 3.4vmin; border: 3px solid var(--cc-ink);
+  border-radius: 2.6vmin 3.2vmin 2.4vmin 3vmin / 3vmin 2.4vmin 3.2vmin 2.6vmin;
+  background: radial-gradient(circle at 30% 25%, #fffaf0, #f6e2b8 55%, #dcb878);
+  box-shadow: inset 0 -5px 0 rgba(120, 80, 30, 0.35), 0 5px 0 var(--cc-ink), 0 10px 18px rgba(40, 20, 5, 0.3);
+  transition: transform 0.08s steps(2);
+}
+.cc-btn small { display: block; font-size: 0.6em; font-weight: 700; opacity: 0.8; margin-top: 0.4vmin; }
+.cc-btn:hover, .cc-btn:focus-visible, .cc-btn.cc-sel { outline: none; transform: translateY(-3px) rotate(-1deg); background: radial-gradient(circle at 30% 25%, #fff, #ffe9a6 55%, #f2c84b); }
+.cc-btn:active { transform: translateY(3px); box-shadow: inset 0 -2px 0 rgba(120, 80, 30, 0.35), 0 2px 0 var(--cc-ink); }
+.cc-btn[disabled] { filter: grayscale(1) brightness(0.8); opacity: 0.6; cursor: not-allowed; }
+.cc-btn.cc-small { font-size: 2.4vmin; padding: 1vmin 2vmin; }
+.cc-lang { position: fixed; right: 2vmin; top: 2vmin; display: flex; gap: 1vmin; }
+.cc-panel {
+  background: rgba(255, 244, 220, 0.93); color: var(--cc-ink); border: 4px solid var(--cc-ink);
+  border-radius: 3vmin 4vmin 3.4vmin 3.6vmin; padding: 2.4vmin 3vmin;
+  box-shadow: inset 0 -6px 0 rgba(120, 80, 30, 0.25), 0 7px 0 var(--cc-ink), 0 14px 28px rgba(40, 20, 5, 0.35);
+}
+.cc-select { position: fixed; right: 3vmin; top: 50%; transform: translateY(-50%); width: 46vmin; display: flex; flex-direction: column; gap: 1.4vmin; }
+.cc-chooser { display: grid; grid-template-columns: repeat(3, 1fr); gap: 1.2vmin; }
+.cc-chooser .cc-btn { font-size: 2.3vmin; padding: 1.2vmin 0.8vmin; }
+.cc-bio { font-size: 2.3vmin; margin: 0; }
+.cc-stat { display: flex; align-items: center; justify-content: space-between; font: 800 2.3vmin var(--cc-font); }
+.cc-eggs { display: flex; gap: 0.6vmin; }
+.cc-egg { width: 2.1vmin; height: 2.7vmin; border-radius: 50% 50% 46% 46% / 60% 60% 40% 40%; border: 2px solid var(--cc-ink); background: #fff8e8; }
+.cc-egg.on { background: radial-gradient(circle at 35% 30%, #fff, #f2c84b 70%); }
+.cc-results table { border-collapse: collapse; font: 800 2.2vmin var(--cc-font); }
+.cc-results td, .cc-results th { padding: 0.4vmin 1.6vmin; text-align: left; }
+.cc-results tr.me { background: #ffe9a6; }
+.cc-results th { border-bottom: 3px solid var(--cc-ink); }
+.cc-praise { color: #2f7a46; font: 900 3vmin var(--cc-font); margin: 1vmin 0 0; }
+.cc-pause { background: rgba(40, 24, 10, 0.45); pointer-events: auto; }
+.cc-volume { width: 100%; accent-color: #d8432f; }
+.cc-podium { justify-content: flex-start; padding-top: 5vh; }
+.cc-podium .cc-row { margin-top: auto; margin-bottom: 6vh; }
+.cc-results { justify-content: flex-end; padding-bottom: 3vh; }
+.cc-results .cc-h { font-size: 3.6vmin; }
+.cc-stat > span:first-child, label.cc-stat { white-space: nowrap; gap: 2vmin; }

@@ -310,6 +310,8 @@ export class RaceView {
   }
 
   dispose(): void {
+    for (const c of this.cams) c.post?.dispose();
     this.renderer.dispose();
+    this.renderer.forceContextLoss();
   }
 }

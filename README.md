@@ -20,6 +20,13 @@ Online: https://thircuir-gif.github.io/chicken-cart-/
 
 Game controllers work too: the first controller is player 1, the second is player 2.
 
+## Graphics quality
+
+The pause menu has a **Graphics** choice: High (soft film lighting, depth of
+field, ambient shadowing), Medium (lighter effects) or Low (for older
+computers). Two-player split-screen uses Medium when High is chosen, since
+it draws the world twice. You can also add `?quality=low` to the address.
+
 ## Run it on your computer
 
 ```bash

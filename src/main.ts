@@ -9,5 +9,5 @@ if (params.get('debug') === 'race') {
 } else if (params.get('view')) {
   import('./dev/viewer').then((m) => m.startViewer(root, params.get('view')!));
 } else {
-  import('./dev/debugRace').then((m) => m.startDebugRace(root, params));
+  import('./app').then((m) => new m.App(root));
 }

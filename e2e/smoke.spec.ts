@@ -54,3 +54,23 @@ test('model viewer shows all 6 chickens and carts', async ({ page }) => {
   await page.screenshot({ path: 'e2e/shots/props.png' });
   expect(errors).toEqual([]);
 });
+
+// Frame-rate check from the plan: 2 players on the coop track at 1280×720, 10 s of racing, median fps ≥ 50.
+// The software renderer in CI cannot reach that, so this runs only when FPS_CHECK=1 on a machine with a real GPU.
+test('split-screen fps on coop', async ({ page }) => {
+  test.skip((globalThis as { process?: { env: Record<string, string | undefined> } }).process?.env.FPS_CHECK !== '1', 'needs a real GPU (set FPS_CHECK=1)');
+  await page.goto('?debug=race&track=coop&players=2&auto=1');
+  await page.waitForFunction(() => (window as any).__cc?.sim?.race?.phase === 'racing', null, { timeout: 60_000 });
+  const fps = await page.evaluate(() => new Promise<number>((done) => {
+    const d: number[] = [];
+    let last = performance.now();
+    const f = (now: number) => {
+      d.push(now - last); last = now;
+      if (d.length < 600) requestAnimationFrame(f);
+      else { d.sort((a, b) => a - b); done(1000 / d[d.length >> 1]); }
+    };
+    requestAnimationFrame(f);
+  }));
+  console.log('median fps', fps.toFixed(1));
+  expect(fps).toBeGreaterThanOrEqual(50);
+});

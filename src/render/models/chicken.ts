@@ -256,7 +256,7 @@ export function makeChickenRig(colors: Colors, look: Look, key: string): Chicken
         case 'cheer': {
           const f = Math.sin(t * 16);
           sl.rotation.z = -1.6 - f * 0.5; sr.rotation.z = 1.6 + f * 0.5;
-          inner.position.y = Math.abs(Math.sin(t * 8)) * 8;
+          inner.position.y = Math.abs(Math.sin(t * 8)) * 5;
           neck.rotation.x = -0.4;
           break;
         }

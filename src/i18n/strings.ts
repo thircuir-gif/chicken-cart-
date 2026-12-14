@@ -84,6 +84,11 @@ const en = {
   cpu: 'Computer',
   dnf: '—',
   raceOf: 'Race {n} of 3',
+  quality: 'Graphics',
+  qualityHigh: 'High',
+  qualityMedium: 'Medium',
+  qualityLow: 'Low',
+  qualityNote: 'Changes apply from the next race.',
 };
 
 export type StringKey = keyof typeof en;
@@ -174,6 +179,11 @@ const zh: Record<StringKey, string> = {
   cpu: '电脑',
   dnf: '—',
   raceOf: '第 {n} 场，共 3 场',
+  quality: '画质',
+  qualityHigh: '高',
+  qualityMedium: '中',
+  qualityLow: '低',
+  qualityNote: '从下一场比赛开始生效。',
 };
 
 export const STRINGS = { en, zh } as const;
