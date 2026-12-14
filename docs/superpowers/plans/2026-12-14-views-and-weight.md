@@ -20,6 +20,7 @@
 - localStorage keys: `cc.view.p1`, `cc.view.p2`, `cc.diff.p1`, `cc.diff.p2`. Default view `chase`, default difficulty `easy`.
 - Egg touch radius: Easy ×0.8, Hard ×1.25 (human racers only; computer ×1).
 - Lap/race times stay within ±15% of today's (baseline measured in Task 2 before the physics changes).
+- Touch (phones): one player per device, button steering, auto-gas, landscape only, Low graphics by default, vibrate where supported. Phone-as-controller for the Mac is out of scope.
 - Branch: `claude/chicken-cart-design`; the live site deploys from `main`.
 
 ## Review Focus
@@ -192,12 +193,35 @@
 - [ ] **Step 4:** Run `npx vitest run`, `npx tsc --noEmit`, and the two e2e tests. Expected: PASS.
 - [ ] **Step 5: Commit** `git commit -m "Difficulty and view choices in the menus, controls hint"`.
 
-### Task 9: Release
+### Task 9: Touch controls for phones
+
+**Files:** Create `src/core/touch.ts`, `src/ui/touchPad.ts`; Modify `src/core/input.ts`, `src/app.ts`, `src/audio/audio.ts`, `src/render/post.ts` (quality default), `src/ui/style.css`, `src/i18n/strings.ts`, `index.html`; Test `tests/touch.test.ts` (new, jsdom), `e2e/touch.spec.ts` (new)
+
+**Interfaces:**
+- Consumes: `PlayerInput` (Task 1), `RaceView.setView` (Task 7).
+- Produces: `isTouchDevice(): boolean` (`?touch=1/0` override, else `matchMedia('(pointer: coarse)')`). `class TouchPad { constructor(parent: HTMLElement); state: { left: boolean; right: boolean; brake: boolean; drift: boolean; look: boolean }; takeItem(): boolean; takeView(): boolean; takePause(): boolean; dispose(): void }`. `Input.attachTouch(pad: TouchPad | null)`: when attached, `read(0)` merges the pad with auto-gas (`throttle = brake ? 0 : 1`). `vibrate(ms: number): void` (no-op when unsupported). Strings `rotatePhone`, `onePlayerPerPhone` (en + zh).
+
+- [ ] **Step 1: Write failing tests** in `tests/touch.test.ts` (`// @vitest-environment jsdom`):
+  - `steer buttons steer player 1`: pointerdown on the left button → `read(0).steer === -1`; pointerup → 0; right → 1.
+  - `auto-gas unless braking`: nothing pressed → `throttle 1`; brake held → `throttle 0, brake 1`.
+  - `item and view are one-shot`: tap item → `read(0).item` true once; tap view → `read(0).view` true once.
+  - `drift is held`: pointerdown drift → `read(0).drift` true until pointerup / pointercancel.
+  - `two thumbs at once`: pointerdown left (pointerId 1) and drift (pointerId 2) → steer -1 and drift true; pointerup id 1 → steer 0, drift still true.
+  - `touch never affects player 2`: `read(1)` all neutral while pad pressed.
+  - `isTouchDevice honours ?touch=`.
+  - `vibrate is safe without navigator.vibrate`.
+- [ ] **Step 2:** Run `npx vitest run tests/touch.test.ts`. Expected: FAIL.
+- [ ] **Step 3: Implement:** pointer events with `setPointerCapture`, `touch-action: none` on the pad; button layout per spec addendum inside `env(safe-area-inset-*)`; pause button calls the app's pause; on touch devices the players screen disables 2 players with `onePlayerPerPhone`; portrait shows the `rotatePhone` card (CSS `orientation: portrait`) and pauses a running race; `getQuality()` returns `low` on touch when nothing is stored; audio unlock also on `touchend`; vibrate 30 ms on that player's `bump`/`hit`/`eggCrack`; `index.html` viewport gains `viewport-fit=cover`; menu buttons ≥ 48 px tall on touch.
+- [ ] **Step 4:** Run `npx vitest run`, `npx tsc --noEmit`. Expected: PASS.
+- [ ] **Step 5: Write e2e** `e2e/touch.spec.ts` with Playwright `devices['iPhone 13 landscape']` (`hasTouch`), `?quality=low&fast=1`: title → tap through to a single race (2-player option disabled) → touch pad visible → hold the right button 1 s → kart heading changed; portrait device shows the rotate card. Run `npx playwright test e2e/touch.spec.ts --trace off`. Expected: PASS.
+- [ ] **Step 6: Commit** `git commit -m "Touch controls for phones"`.
+
+### Task 10: Release
 
 **Files:** Modify `docs/screens/*`
 
 - [ ] **Step 1:** Run `npx vitest run`, `npx tsc --noEmit`, `npm run build`, `npx playwright test --trace off`. Expected: all pass (fps test skipped).
-- [ ] **Step 2:** Screenshots: each view on coop (1p), 2p split with P1 eyes / P2 high, a drift with dust; copy to `docs/screens/`.
+- [ ] **Step 2:** Screenshots: each view on coop (1p), 2p split with P1 eyes / P2 high, a drift with dust, a phone-sized race with the touch pad; copy to `docs/screens/`.
 - [ ] **Step 3: Commit** `git commit -m "Screenshots: views and drifting"`; push the branch; fast-forward `main` to it (`git push origin HEAD:main`) and confirm the deploy workflow succeeds (if the Pages environment rejects `main` because the default branch is still the work branch, dispatch the workflow on the work branch and tell the owner).
 
 ---

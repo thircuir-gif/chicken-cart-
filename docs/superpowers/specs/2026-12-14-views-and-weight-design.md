@@ -99,3 +99,17 @@ Computer chickens follow the harder of the human players' settings: on Easy they
 - How the suspension spring is simulated (render-side only; it must not affect the race).
 - The drift spark/dust look, in the clay style.
 - Test coverage: per-chicken handling differences, drift charge and boost, Easy assist keeps a kart on the road, mass-based bumps, AI still finishes every track, view cycling per player, settings remembered.
+
+## Addendum: playing on a phone (owner answers, same day)
+
+The owner opened the live game on an iPhone and could not drive. Decided:
+
+- **A: play on the phone itself**, in this round. **B: phone as a controller for the Mac**, later (needs a pairing service; owner deferred).
+- **One player per phone.** On touch devices the 2-player option is unavailable, with a short note.
+- **Buttons, not a stick or tilt.** Left thumb: steer left / right. Right thumb: brake, item, drift (hold), view; plus a small look-back button and a pause button in a top corner (no Esc key on a phone).
+- **Auto-gas** on touch: the kart accelerates by itself; brake slows and reverses.
+- **Landscape only:** in portrait a clay "turn your phone" card covers the screen; the race pauses behind it.
+- **Low graphics chosen automatically** on touch devices when the player has not chosen a quality yet; still changeable in the pause menu.
+- **Vibrate** on bumps, hits and egg cracks where the browser allows it (Android); silently nothing on iPhone Safari.
+
+My calls: touch device = `(pointer: coarse)` media query, overridable with `?touch=1` / `?touch=0`; buttons are semi-transparent clay discs sized ≥ 64 CSS px, inside the safe area (notch); menus already respond to taps and get larger tap targets on touch; sound unlocks on the first tap (`touchend` as well as `pointerdown`, for iOS); the page blocks pinch/double-tap zoom during races.
