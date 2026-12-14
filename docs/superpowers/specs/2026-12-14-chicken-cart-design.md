@@ -1,7 +1,7 @@
 # Chicken Cart — Design
 
 Date: 2026-12-14
-Status: draft, awaiting approval
+Status: approved by owner 2026-12-14
 
 ## 1. Intent
 
@@ -196,8 +196,8 @@ Builder's calls (stated so they can be checked):
 ## 7. Left to the builder
 
 Exact track layouts, item odds, stat numbers, AI tuning, camera details,
-colour palette, music tunes, the Chinese wording (to be checked by a
-Chinese reader if the owner has one).
+colour palette, music tunes, the Chinese wording (Simplified;
+builder's translations accepted by the owner).
 
 ## 8. How we'll know it works
 
