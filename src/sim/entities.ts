@@ -1,3 +1,4 @@
+import { DIFF } from './difficulty';
 import { applyBoost, spinOut, topSpeedFor } from './kart';
 import type { ItemKind } from './items';
 import type { Race, RaceSystem, Racer } from './race';
@@ -18,6 +19,11 @@ function at(path: TrackPath, t: number, lateral: number): Vec3 {
   const c = path.pointAt(t), tg = path.tangentAt(t);
   return { x: c.x - tg.z * lateral, y: c.y, z: c.z + tg.x * lateral };
 }
+/** Egg touch radius for a racer: humans by difficulty, computer chickens normal. */
+export function eggRadiusFor(r: Racer): number {
+  return EGG_R * (r.difficulty ? DIFF[r.difficulty].eggMul : 1);
+}
+
 function near(a: Vec3, b: Vec3, r: number): boolean {
   return Math.abs(a.y - b.y) < 45 && (a.x - b.x) ** 2 + (a.z - b.z) ** 2 < r * r;
 }
@@ -121,7 +127,7 @@ export class Entities implements RaceSystem {
     // eggs
     for (const e of this.eggs) {
       if (e.cracked) continue;
-      for (const r of active) if (!r.kart.airborne && near(r.kart.pos, e.pos, EGG_R)) {
+      for (const r of active) if (!r.kart.airborne && near(r.kart.pos, e.pos, eggRadiusFor(r))) {
         e.cracked = true;
         r.eggsBroken++;
         spinOut(r.kart, 0.8);

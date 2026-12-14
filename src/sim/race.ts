@@ -1,15 +1,18 @@
 import { NO_INPUT, type PlayerInput } from '../core/input';
 import { createRng } from '../core/rng';
 import { chickenById, type ChickenId, type Stats } from '../data/chickens';
-import { collideCircle, collideKarts, launch, newKart, stepKart, stepVertical, KART_RADIUS, type KartState } from './kart';
+import { cancelDrift, collideCircle, collideKarts, launch, newKart, stepKart, stepVertical, KART_RADIUS, type KartState } from './kart';
+import { DIFF, type Difficulty } from './difficulty';
 import type { ItemKind } from './items';
 import type { TrackDef } from './trackDef';
-import type { TrackPath } from './trackPath';
+import type { Projection, TrackPath } from './trackPath';
 
 export const LAPS = 3;
 export const COUNTDOWN = 3;
 const RESPAWN_TIME = 1.2;
 const DONE_DELAY = 4;
+/** Easy steering help: starts at this fraction of the half-width; gain on heading error. */
+const ASSIST_TUNE = { from: 0.3, gain: 6 };
 
 export type RaceEventType = 'count' | 'go' | 'lap' | 'finalLap' | 'finish' | 'respawn' | 'boost' | 'hit' | 'eggCrack'
   | 'henChase' | 'henPeck' | 'itemGot' | 'itemUse' | 'worm' | 'bump' | 'wall' | 'jump' | 'land' | 'slip' | 'beeHit';
@@ -20,6 +23,8 @@ export type Racer = {
   lap: number; t: number; lastT: number; progress: number; finished: boolean; finishTime: number;
   eggsBroken: number; heldItem: ItemKind | null; goldenCharges: number; respawnTimer: number; stuckTime: number;
   lastRoadT: number; onRoad: boolean; finalLapAnnounced: boolean; surface: string;
+  /** Human player's difficulty; null for computer chickens. */
+  difficulty: Difficulty | null;
 };
 
 export interface Driver { input(race: Race, racer: Racer): PlayerInput }
@@ -40,10 +45,12 @@ export class Race {
   rng: () => number;
   /** When true the computer drives everyone, humans included (demo / fast mode). */
   autoDrive = false;
+  /** How hard the computer chickens race: the harder of the human players' settings. */
+  aiLevel: Difficulty = 'easy';
   private allHumansDoneAt = -1;
   private lastCount = 4;
 
-  constructor(readonly path: TrackPath, readonly def: TrackDef, chickens: ChickenId[], humans: (0 | 1 | null)[], seed: number) {
+  constructor(readonly path: TrackPath, readonly def: TrackDef, chickens: ChickenId[], humans: (0 | 1 | null)[], seed: number, diffs: Difficulty[] = []) {
     this.rng = createRng(seed);
     // computer chickens on the front rows, humans start at the back
     const order = chickens.map((_, i) => i).sort((a, b) => (humans[a] === null ? 0 : 1) - (humans[b] === null ? 0 : 1));
@@ -56,8 +63,10 @@ export class Race {
         lap: 1, t: pr.t, lastT: pr.t, progress: pr.t - 1, finished: false, finishTime: 0,
         eggsBroken: 0, heldItem: null, goldenCharges: 0, respawnTimer: 0, stuckTime: 0,
         lastRoadT: pr.t, onRoad: true, finalLapAnnounced: false, surface: 'road',
+        difficulty: humans[i] == null ? null : (diffs[humans[i] as number] ?? 'easy'),
       });
     });
+    if (this.racers.some((r) => r.difficulty === 'hard')) this.aiLevel = 'hard';
   }
 
   emit(type: RaceEventType, racer: number, data?: unknown): void {
@@ -83,7 +92,10 @@ export class Race {
       const a = this.racers[i], b = this.racers[j];
       if (a.respawnTimer > 0 || b.respawnTimer > 0) continue;
       const fast = Math.abs(a.kart.speed - b.kart.speed);
-      if (collideKarts(a.kart, a.stats.weight, b.kart, b.stats.weight) && fast > 150) this.emit('bump', a.id, b.id);
+      if (collideKarts(a.kart, a.stats.weight, b.kart, b.stats.weight) && fast > 150) {
+        cancelDrift(a.kart); cancelDrift(b.kart);
+        this.emit('bump', a.id, b.id);
+      }
     }
 
     for (const s of this.systems) s.step(this, dt);
@@ -108,7 +120,9 @@ export class Race {
     const pr0 = this.path.project(k.pos, r.t);
     const surface = pr0.onRoad ? pr0.surface : 'grass';
     r.surface = surface;
-    stepKart(k, input, r.stats, surface, dt);
+    const diff = r.difficulty && r.human !== null && !this.autoDrive ? DIFF[r.difficulty] : null;
+    if (diff && diff.assist > 0 && !pr0.shortcut) input = this.assist(r, input, pr0, diff.assist);
+    stepKart(k, input, r.stats, surface, dt, diff ? { gripMul: diff.gripMul, driftChargeMul: diff.driftChargeMul } : {});
 
     // props
     for (const p of this.def.props) {
@@ -172,7 +186,26 @@ export class Race {
     if (farOff || fell || r.stuckTime > 2 || k.pos.y < -500) this.startRespawn(r);
   }
 
+  /** Easy mode: near or past the road edge, blend the stick toward a heading back onto the road. */
+  private assist(r: Racer, input: PlayerInput, pr: Projection, strength: number): PlayerInput {
+    const half = pr.width / 2;
+    const excess = Math.min(1, Math.max(0, (Math.abs(pr.lateral) - ASSIST_TUNE.from * half) / ((1 - ASSIST_TUNE.from) * half)));
+    if (excess <= 0) return input;
+    const k = r.kart;
+    const t = (pr.t + 350 / this.path.length) % 1;
+    const c = this.path.pointAt(t), tg = this.path.tangentAt(t);
+    const lat = pr.lateral * 0.3;
+    const tx = c.x - tg.z * lat, tz = c.z + tg.x * lat;
+    let d = Math.atan2(tx - k.pos.x, tz - k.pos.z) - k.heading;
+    while (d > Math.PI) d -= 2 * Math.PI;
+    while (d < -Math.PI) d += 2 * Math.PI;
+    const want = Math.max(-1, Math.min(1, -d * ASSIST_TUNE.gain));
+    const a = Math.min(1, strength * (pr.onRoad ? excess : 1.5));
+    return { ...input, steer: input.steer * (1 - a) + want * a };
+  }
+
   startRespawn(r: Racer): void {
+    cancelDrift(r.kart);
     r.respawnTimer = RESPAWN_TIME;
     r.stuckTime = 0;
     r.kart.speed = 0; r.kart.vel = { x: 0, y: 0, z: 0 };

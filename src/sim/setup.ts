@@ -1,4 +1,5 @@
 import type { ChickenId } from '../data/chickens';
+import type { Difficulty } from './difficulty';
 import { createRng } from '../core/rng';
 import { AiDriver } from './ai';
 import { Entities } from './entities';
@@ -20,9 +21,9 @@ export function pathFor(def: TrackDef): TrackPath {
  * Builds a ready-to-run race: track, critters, items and computer drivers.
  * `autoHumans` lets the computer drive the human karts too (demo / fast test mode).
  */
-export function createRaceSim(def: TrackDef, chickens: ChickenId[], humans: (0 | 1 | null)[], seed: number, autoHumans = false): RaceSim {
+export function createRaceSim(def: TrackDef, chickens: ChickenId[], humans: (0 | 1 | null)[], seed: number, autoHumans = false, diffs: Difficulty[] = []): RaceSim {
   const path = pathFor(def);
-  const race = new Race(path, def, chickens, humans, seed);
+  const race = new Race(path, def, chickens, humans, seed, diffs);
   const entities = new Entities(def, path, createRng(seed * 31 + 1), rollItem);
   race.systems.push(entities);
   const items = attachItems(race);
