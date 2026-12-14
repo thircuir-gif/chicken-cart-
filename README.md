@@ -16,9 +16,15 @@ Online: https://thircuir-gif.github.io/chicken-cart-/
 | Drive / steer / brake | W A S D | Arrow keys |
 | Use item | Space | Enter or right Shift |
 | Look behind | Q | / |
+| Change camera view | E | . (full stop) |
+| Drift (hold through a corner, let go for a boost) | Left Shift | Right Option / Alt |
 | Pause | Esc | Esc |
 
-Game controllers work too: the first controller is player 1, the second is player 2.
+Game controllers work too: the first controller is player 1, the second is player 2. On a controller, X / Square uses an item, Y / Triangle changes the view and R1 drifts.
+
+Camera views: chase (default), far, high, and chicken eyes (first person). Each player picks their own and it is remembered.
+
+**Easy / Hard** is chosen per player on the chicken-select screen. Easy gently steers you back towards the road, slides less, charges drift boosts faster and makes eggs a little harder to crack; computer chickens race at the level of the hardest human.
 
 ## Graphics quality
 

@@ -16,7 +16,7 @@ const ICONS: Record<ItemKind, string> = {
 };
 
 type Vp = {
-  racer: number; el: HTMLElement; pos: HTMLElement; lap: HTMLElement; item: HTMLElement; count: HTMLElement; banner: HTMLElement; wrong: HTMLElement;
+  racer: number; el: HTMLElement; pos: HTMLElement; lap: HTMLElement; item: HTMLElement; count: HTMLElement; banner: HTMLElement; wrong: HTMLElement; viewName: HTMLElement; viewAt: number;
   dots: SVGCircleElement[]; last: { pos: string; lap: string; item: string }; reversedSince: number; lapShownAt: number; lapSeen: number;
 };
 
@@ -36,10 +36,11 @@ export class Hud {
       el.style.height = n === 2 ? '50%' : '100%';
       const pos = div('cc-pos cc-clay'), lap = div('cc-lap cc-clay'), item = div('cc-item');
       const count = div('cc-center cc-clay'), banner = div('cc-center cc-banner cc-clay'), wrong = div('cc-center cc-wrongway cc-clay');
-      el.append(pos, lap, item, count, banner, wrong);
+      const viewName = div('cc-viewname cc-clay');
+      el.append(pos, lap, item, count, banner, wrong, viewName);
       const dots = this.buildMap(el, racer);
       this.root.appendChild(el);
-      this.vps.push({ racer, el, pos, lap, item, count, banner, wrong, dots, last: { pos: '', lap: '', item: '' }, reversedSince: -1, lapShownAt: -10, lapSeen: 1 });
+      this.vps.push({ racer, el, pos, lap, item, count, banner, wrong, viewName, viewAt: -10, dots, last: { pos: '', lap: '', item: '' }, reversedSince: -1, lapShownAt: -10, lapSeen: 1 });
     });
   }
 
@@ -86,6 +87,14 @@ export class Hud {
 
   private toMap: (x: number, z: number) => [number, number] = () => [0, 0];
 
+  /** Show the camera view's name in viewport i's corner for a second. */
+  flashView(i: number, text: string, at = this.race.time): void {
+    const vp = this.vps[i];
+    if (!vp) return;
+    vp.viewName.textContent = text;
+    vp.viewAt = at;
+  }
+
   update(): void {
     const race = this.race;
     const now = race.time;
@@ -117,6 +126,7 @@ export class Hud {
       if (r.lap > vp.lapSeen) { vp.lapSeen = r.lap; if (r.lap === race.laps && race.laps > 1 && !r.finished) vp.lapShownAt = now; }
       vp.banner.textContent = t('finalLap');
       vp.banner.classList.toggle('show', now - vp.lapShownAt < 2);
+      vp.viewName.classList.toggle('show', now - vp.viewAt < 1);
       // wrong way: facing against the track for more than a second while moving
       const tg = race.path.tangentAt(r.t);
       const k = r.kart;

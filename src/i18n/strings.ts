@@ -22,8 +22,8 @@ const en = {
   language: 'Language',
   langName: 'English',
   controlsTitle: 'Controls',
-  controlsP1: 'Player 1: W A S D to drive, Space for item, Q to look back',
-  controlsP2: 'Player 2: arrow keys to drive, Enter for item, / to look back',
+  controlsP1: 'Player 1: W A S D to drive, Space for item, Q to look back, E to change view, Left Shift to drift',
+  controlsP2: 'Player 2: arrow keys to drive, Enter for item, / to look back, . to change view, Right Option to drift',
   controlsPause: 'Esc to pause',
   chickenHenrietta: 'Henrietta',
   chickenRooster: 'Big Rooster',
@@ -89,6 +89,15 @@ const en = {
   qualityMedium: 'Medium',
   qualityLow: 'Low',
   qualityNote: 'Changes apply from the next race.',
+  difficulty: 'Difficulty',
+  easy: 'Easy',
+  hard: 'Hard',
+  easyDesc: 'Steering help, less sliding, gentler rivals.',
+  hardDesc: 'Full weight, no help, rivals race to win.',
+  viewChase: 'Chase view',
+  viewFar: 'Far view',
+  viewHigh: 'High view',
+  viewEyes: 'Chicken eyes',
 };
 
 export type StringKey = keyof typeof en;
@@ -117,8 +126,8 @@ const zh: Record<StringKey, string> = {
   language: '语言',
   langName: '中文',
   controlsTitle: '操作说明',
-  controlsP1: '玩家 1：W A S D 驾驶，空格键使用道具，Q 向后看',
-  controlsP2: '玩家 2：方向键驾驶，回车键使用道具，/ 向后看',
+  controlsP1: '玩家 1：W A S D 驾驶，空格键使用道具，Q 向后看，E 切换视角，左 Shift 漂移',
+  controlsP2: '玩家 2：方向键驾驶，回车键使用道具，/ 向后看，. 切换视角，右 Option 漂移',
   controlsPause: 'Esc 键暂停',
   chickenHenrietta: '红红',
   chickenRooster: '大公鸡',
@@ -184,6 +193,15 @@ const zh: Record<StringKey, string> = {
   qualityMedium: '中',
   qualityLow: '低',
   qualityNote: '从下一场比赛开始生效。',
+  difficulty: '难度',
+  easy: '简单',
+  hard: '困难',
+  easyDesc: '转向辅助，侧滑更少，对手更温和。',
+  hardDesc: '完整重量，没有辅助，对手全力争胜。',
+  viewChase: '追尾视角',
+  viewFar: '远景视角',
+  viewHigh: '高空视角',
+  viewEyes: '小鸡视角',
 };
 
 export const STRINGS = { en, zh } as const;

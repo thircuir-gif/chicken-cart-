@@ -9,6 +9,9 @@ import { getQuality, setQuality, type Quality } from './render/post';
 import { RaceView } from './render/raceView';
 import { gpPoints, gpStandings } from './sim/grandPrix';
 import { createRaceSim, type RaceSim } from './sim/setup';
+import { loadDiff, loadView, saveDiff, saveView } from './ui/prefs';
+import { nextView, type ViewMode } from './render/cameras';
+import type { Difficulty } from './sim/difficulty';
 import { TRACKS } from './sim/tracks';
 import { Hud } from './ui/hud';
 import { button, eggStat, el, escape, formatTime, heading, keyNav } from './ui/screens';
@@ -216,8 +219,18 @@ export class App {
       b.addEventListener('mouseenter', () => { if (!isTaken) show(i); });
       grid.append(b);
     });
+    // Easy / Hard for this player, remembered
+    const diffRow = el('div', 'cc-diff');
+    const diffDesc = el('p', 'cc-diff-desc');
+    const setDiff = (d: Difficulty) => {
+      saveDiff(p, d);
+      diffRow.querySelectorAll('.cc-btn').forEach((b, k) => b.classList.toggle('cc-sel', (k === 0) === (d === 'easy')));
+      diffDesc.textContent = t(d === 'easy' ? 'easyDesc' : 'hardDesc');
+    };
+    for (const d of ['easy', 'hard'] as Difficulty[]) diffRow.append(button(t(d), () => setDiff(d), { cls: 'cc-small' }));
+    setDiff(loadDiff(p));
     const back = button(t('back'), () => { if (p > 0) { this.state.picks = taken.slice(0, p - 1); this.ui.replaceChildren(); this.unNav?.(); this.select(p - 1); } else this.go(this.state.mode === 'gp' ? 'mode' : 'track'); }, { cls: 'cc-small' });
-    panel.append(head, grid, info, back);
+    panel.append(head, grid, info, el('h4', 'cc-h', escape(t('difficulty'))), diffRow, diffDesc, back);
     s.append(panel);
     if (p > 0) { this.ui.replaceChildren(s); }
     this.unNav?.();
@@ -232,19 +245,30 @@ export class App {
     this.dropStage();
     const { picks, players } = this.state;
     const humans: (0 | 1 | null)[] = CHICKENS.map((c) => { const k = picks.indexOf(c.id); return k >= 0 && k < players ? (k as 0 | 1) : null; });
-    const sim = createRaceSim(TRACKS[this.state.track], CHICKENS.map((c) => c.id), humans, this.seed++, this.fast);
+    const diffs = [loadDiff(0), loadDiff(1)].slice(0, players);
+    const sim = createRaceSim(TRACKS[this.state.track], CHICKENS.map((c) => c.id), humans, this.seed++, this.fast, diffs);
     if (this.fast) sim.race.laps = 1;
     const humanIds = picks.slice(0, players).map((id) => CHICKENS.findIndex((c) => c.id === id));
     const canvas = el('canvas', 'cc-stage');
     this.root.prepend(canvas);
     const view = new RaceView(canvas, sim, humanIds);
     const hud = new Hud(this.ui, sim.race, humanIds);
+    humanIds.forEach((_, p) => view.setView(p, loadView(p)));
     const input = new Input(window);
     const sub = this.fast ? 6 : 1;
     let last = performance.now();
     const loop = new Loop((dt) => {
       const inputs = new Map();
-      humanIds.forEach((id, p) => { const i = input.read(p as 0 | 1); inputs.set(id, i); view.setLookBack(p, i.lookBack); });
+      humanIds.forEach((id, p) => {
+        const i = input.read(p as 0 | 1);
+        inputs.set(id, i);
+        view.setLookBack(p, i.lookBack);
+        if (i.view) {
+          const v = nextView(view.viewOf(p));
+          view.setView(p, v); saveView(p, v);
+          hud.flashView(p, t(VIEW_NAME[v]));
+        }
+      });
       for (let k = 0; k < sub; k++) sim.race.step(inputs, dt);
     }, () => {
       const now = performance.now();
@@ -403,3 +427,5 @@ export class App {
     (window as unknown as { __cc: unknown }).__cc = { app: this, sim: this.run?.sim, view: this.run?.view, hud: this.run?.hud, loop: this.run?.loop };
   }
 }
+
+const VIEW_NAME: Record<ViewMode, StringKey> = { chase: 'viewChase', far: 'viewFar', high: 'viewHigh', eyes: 'viewEyes' };

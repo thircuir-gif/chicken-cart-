@@ -66,3 +66,36 @@ test('language switch in pause updates HUD', async ({ page }) => {
   await expect(page.locator('.cc-pause')).toContainText('继续');
   await page.screenshot({ path: 'e2e/shots/pause-zh.png' });
 });
+
+async function toSelect(page: Page) {
+  await page.locator('.cc-title').waitFor({ timeout: 60_000 });
+  await page.keyboard.press('Enter');
+  await page.getByRole('button', { name: '1 Player' }).click();
+  await page.getByRole('button', { name: /Single Race/ }).click();
+  await page.getByRole('button', { name: /Vegetable Garden/ }).click();
+  await page.locator('.cc-diff').waitFor();
+}
+
+test('difficulty toggle on select is remembered', async ({ page }) => {
+  await page.goto(FAST);
+  await toSelect(page);
+  const hard = page.locator('.cc-diff .cc-btn', { hasText: 'Hard' });
+  await expect(page.locator('.cc-diff .cc-btn', { hasText: 'Easy' })).toHaveClass(/cc-sel/);
+  await hard.click();
+  await expect(hard).toHaveClass(/cc-sel/);
+  await page.reload();
+  await toSelect(page);
+  await expect(page.locator('.cc-diff .cc-btn', { hasText: 'Hard' })).toHaveClass(/cc-sel/);
+  expect(await page.evaluate(() => localStorage.getItem('cc.diff.p1'))).toBe('hard');
+});
+
+test('view key cycles the camera and is remembered', async ({ page }) => {
+  test.setTimeout(400_000);
+  await startSingleRace(page);
+  expect(await page.evaluate(() => (window as any).__cc.view.viewOf(0))).toBe('chase');
+  await page.keyboard.press('e');
+  await page.waitForFunction(() => (window as any).__cc.view.viewOf(0) === 'far', null, { timeout: 10_000 });
+  await expect(page.locator('.cc-viewname')).toContainText('Far view');
+  await startSingleRace(page);
+  expect(await page.evaluate(() => (window as any).__cc.view.viewOf(0))).toBe('far');
+});

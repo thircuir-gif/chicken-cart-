@@ -47,4 +47,15 @@ describe('Hud', () => {
     hud.dispose();
     expect(root.querySelector('.cc-hud')).toBeNull();
   });
+  it('flashes the view name for about a second', () => {
+    const { sim, root, hud } = setup(1);
+    hud.flashView(0, 'Far chase');
+    hud.update();
+    const el = root.querySelector('.cc-viewname') as HTMLElement;
+    expect(el.textContent).toBe('Far chase');
+    expect(el.classList.contains('show')).toBe(true);
+    hud.flashView(0, 'Far chase', sim.race.time - 1.2);
+    hud.update();
+    expect(el.classList.contains('show')).toBe(false);
+  });
 });
