@@ -59,6 +59,6 @@ export function buildGarden(): TrackDef {
   P.push(propAt(path, off(T('hoseEnd'), 200), -300, 'shovel', {}));
   P.push(propAt(path, off(wf, 1500), -320, 'bucket', { solidRadius: 60 }));
   P.push(propAt(path, off(0, -300), 0, 'banner', {}));
-  P.push(...lineProps(path, 0, 0.999, 2500, ['tree'], { minOff: 1500, maxOff: 2500, scale: [1.5, 2.2], seed: 16 }));
+  P.push(...lineProps(path, 0, 0.999, 2500, ['tree'], { minOff: 2600, maxOff: 4000, scale: [1.5, 2.2], seed: 16 }));
   return def;
 }

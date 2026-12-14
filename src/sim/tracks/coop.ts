@@ -77,6 +77,6 @@ export function buildCoop(): TrackDef {
   P.push(propAt(path, off(silo, -400), -300, 'seedSack', { solidRadius: 60 }));
   P.push(...lineProps(path, 0, coop, 700, ['fencePost'], { minOff: 450, maxOff: 500, sides: 1, scale: [1, 1], seed: 32 }));
   P.push(...lineProps(path, cornEnd, 0.999, 800, ['fencePost', 'strawPile', 'rock'], { minOff: 250, maxOff: 700, seed: 33 }));
-  P.push(...lineProps(path, 0, 0.999, 2600, ['tree'], { minOff: 1700, maxOff: 2700, scale: [1.5, 2.2], seed: 34 }));
+  P.push(...lineProps(path, 0, 0.999, 2600, ['tree'], { minOff: 2600, maxOff: 4000, scale: [1.5, 2.2], seed: 34 }));
   return def;
 }

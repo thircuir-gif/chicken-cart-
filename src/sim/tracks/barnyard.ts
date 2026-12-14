@@ -11,8 +11,9 @@ export function buildBarnyard(): TrackDef {
     .straight(500).mark('hay').straight(1400).mark('hayEnd')
     .right(750, 90).mark('trough').straight(1200)
     .left(800, 90).straight(900)
-    .left(1000, 90).straight(1800).mark('back')
-    .left(1000, 90).straight(1000);
+    .left(1000, 90).straight(4200).mark('back').straight(4200)
+    .left(1000, 90).straight(1000)
+    .left(1050, 90).straight(1000);
   const points = b.close();
   const def: TrackDef = {
     id: 'barnyard', nameKey: 'trackBarnyard', musicTheme: 'barnyard',
@@ -47,8 +48,8 @@ export function buildBarnyard(): TrackDef {
   for (const s of [-1, 1]) for (const d of [600, 1400]) P.push(propAt(path, off(tractor, d), s * 260, 'tyre', { solidRadius: 105 }));
   // pig pen fence around the inside of the U (gaps where the shortcut enters)
   const ctr = { x: (a.x + c.x) / 2, z: (a.z + c.z) / 2 };
-  P.push({ kind: 'pigpenFence', x: ctr.x, z: ctr.z, y: 0, rot: path.def.points ? Math.atan2(c.x - a.x, c.z - a.z) : 0 });
-  P.push({ kind: 'mudPuddle', x: ctr.x, z: ctr.z, y: 0, rot: 0, scale: 1 });
+  P.push({ kind: 'pigpenFence', x: ctr.x, z: ctr.z, y: 0, rot: Math.atan2(c.x - a.x, c.z - a.z) });
+  P.push({ kind: 'mudPuddle', x: ctr.x, z: ctr.z, y: 0, rot: Math.atan2(c.x - a.x, c.z - a.z), scale: 1 });
   // hay bale slalom
   for (let i = 0; i < 4; i++) P.push(propAt(path, off(hay, 250 + i * 400), (i % 2 ? 1 : -1) * 95, 'hayBale', { solidRadius: 50 }));
   P.push(...lineProps(path, hay, hayEnd, 400, ['hayBale'], { minOff: 80, maxOff: 260, solid: 60, seed: 21 }));
@@ -61,6 +62,6 @@ export function buildBarnyard(): TrackDef {
   P.push(...lineProps(path, 0, 0.999, 600, ['fencePost'], { minOff: 500, maxOff: 560, sides: -1, scale: [1, 1], seed: 22 }));
   P.push(...lineProps(path, trough, 0.999, 900, ['hayBale', 'strawPile', 'rock'], { minOff: 200, maxOff: 700, seed: 23 }));
   P.push(propAt(path, off(0, -300), 0, 'banner', {}));
-  P.push(...lineProps(path, 0, 0.999, 2500, ['tree'], { minOff: 1600, maxOff: 2600, scale: [1.5, 2.2], seed: 24 }));
+  P.push(...lineProps(path, 0, 0.999, 2500, ['tree'], { minOff: 2600, maxOff: 4000, scale: [1.5, 2.2], seed: 24 }));
   return def;
 }

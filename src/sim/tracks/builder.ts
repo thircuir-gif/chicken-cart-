@@ -101,6 +101,10 @@ export function lineProps(path: TrackPath, from: number, to: number, every: numb
       const [s0, s1] = opts.scale ?? [0.8, 1.25];
       const scale = s0 + rnd() * (s1 - s0);
       const kind = kinds[Math.floor(rnd() * kinds.length)];
+      // keep clear of every part of the road, not just the stretch we are decorating
+      const c = path.pointAt(t), tg = path.tangentAt(t);
+      const pr = path.project({ x: c.x - tg.z * sd * off, y: 0, z: c.z + tg.x * sd * off });
+      if (Math.abs(pr.lateral) < pr.width / 2 + (opts.minOff ?? 60) * 0.9) continue;
       out.push(propAt(path, t, sd * off, kind, { scale, rot: rnd() * Math.PI * 2, ...(opts.solid ? { solidRadius: opts.solid * scale } : {}) }));
     }
   }

@@ -1,10 +1,13 @@
-import * as THREE from 'three';
 import { GAME_TITLE } from './meta';
 
 document.title = GAME_TITLE;
 const root = document.getElementById('app')!;
-const renderer = new THREE.WebGLRenderer({ antialias: true });
-renderer.setSize(window.innerWidth, window.innerHeight);
-renderer.setClearColor(0xf6d9a6);
-root.appendChild(renderer.domElement);
-renderer.render(new THREE.Scene(), new THREE.PerspectiveCamera());
+const params = new URLSearchParams(location.search);
+
+if (params.get('debug') === 'race') {
+  import('./dev/debugRace').then((m) => m.startDebugRace(root, params));
+} else if (params.get('view')) {
+  import('./dev/viewer').then((m) => m.startViewer(root, params.get('view')!));
+} else {
+  import('./dev/debugRace').then((m) => m.startDebugRace(root, params));
+}
