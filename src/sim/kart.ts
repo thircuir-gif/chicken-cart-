@@ -13,7 +13,15 @@ export type KartState = {
   yawRate: number;
   /** Last step's acceleration along / across the kart (cm/s²), for the suspension look. */
   lonAcc: number; latAcc: number;
+  /** Drift: direction (-1 left, 1 right, 0 none), time charged, mini-boost level reached. */
+  driftDir: -1 | 0 | 1; driftTime: number; driftLevel: 0 | 1 | 2;
 };
+
+export const DRIFT_MIN_FRAC = 0.4;
+/** Seconds of drifting to reach boost level 1 and 2. */
+export const DRIFT_LEVELS = [0.7, 1.4];
+/** [seconds, power] of the boost fired on release, per level 1 and 2. */
+export const DRIFT_BOOST: [number, number][] = [[0.4, 1.15], [0.8, 1.25]];
 
 /** Per-racer handling modifiers (difficulty). */
 export type KartOpts = { gripMul?: number; driftChargeMul?: number };
@@ -31,7 +39,7 @@ export function time90For(s: Stats): number { return 2.6 - 0.3 * s.accel; }
 
 export function newKart(pos: Vec3, heading: number): KartState {
   return { pos: { ...pos }, vel: { x: 0, y: 0, z: 0 }, heading, speed: 0, vy: 0, airborne: false,
-    spinTimer: 0, stunTimer: 0, boostTimer: 0, boostPower: 1, slipTimer: 0, topMul: 1, steerVis: 0, yawRate: 0, lonAcc: 0, latAcc: 0 };
+    spinTimer: 0, stunTimer: 0, boostTimer: 0, boostPower: 1, slipTimer: 0, topMul: 1, steerVis: 0, yawRate: 0, lonAcc: 0, latAcc: 0, driftDir: 0, driftTime: 0, driftLevel: 0 };
 }
 
 export function applyBoost(k: KartState, seconds: number, power: number): void {
@@ -40,7 +48,19 @@ export function applyBoost(k: KartState, seconds: number, power: number): void {
   k.speed = Math.max(k.speed, 0) + 120;
 }
 
+/** Drop a drift and its charge without a boost (hit, bump, respawn). */
+export function cancelDrift(k: KartState): void {
+  k.driftDir = 0; k.driftTime = 0; k.driftLevel = 0;
+}
+
+function endDrift(k: KartState): void {
+  const lvl = k.driftLevel;
+  cancelDrift(k);
+  if (lvl > 0) applyBoost(k, DRIFT_BOOST[lvl - 1][0], DRIFT_BOOST[lvl - 1][1]);
+}
+
 export function spinOut(k: KartState, seconds: number): void {
+  cancelDrift(k);
   k.spinTimer = Math.max(k.spinTimer, seconds);
   k.boostTimer = 0;
 }
@@ -83,6 +103,15 @@ export function stepKart(k: KartState, input: PlayerInput, stats: Stats, surface
     let turn = (1.6 + 0.25 * stats.handling) * (1 - 0.3 * frac) * Math.min(1, Math.abs(k.speed) / 150);
     if (k.airborne) turn *= 0.4;
     let steer = inp.steer;
+    const baseTopAbs = Math.abs(k.speed) / baseTop;
+    if (k.driftDir === 0 && input.drift && Math.abs(steer) > 0.3 && baseTopAbs > DRIFT_MIN_FRAC && !k.airborne) k.driftDir = steer > 0 ? 1 : -1;
+    else if (k.driftDir !== 0 && (!input.drift || baseTopAbs < 0.3)) endDrift(k);
+    if (k.driftDir !== 0) {
+      turn *= 1.25;
+      steer = k.driftDir * Math.max(0.4, 0.75 + 0.35 * steer * k.driftDir);
+      k.driftTime += dt * (opts.driftChargeMul ?? 1);
+      k.driftLevel = k.driftTime >= DRIFT_LEVELS[1] ? 2 : k.driftTime >= DRIFT_LEVELS[0] ? 1 : 0;
+    }
     if (k.slipTimer > 0) steer = steer * 0.4 + Math.sin(k.slipTimer * 14) * 0.6;
     const targetYaw = turn * steer * Math.sign(k.speed || 1);
     k.yawRate += (targetYaw - k.yawRate) * (1 - Math.exp(-(7 / m) * dt));
@@ -93,6 +122,7 @@ export function stepKart(k: KartState, input: PlayerInput, stats: Stats, surface
   // grip: velocity follows the nose; low grip = slide
   const frac = Math.min(1.2, Math.abs(k.speed) / topSpeedFor(stats));
   let grip = Math.max(2, (SURFACE_GRIP[surface] * (opts.gripMul ?? 1) * (1 - 0.7 * frac * frac)) / m);
+  if (k.driftDir !== 0) grip = 2.5;
   if (k.slipTimer > 0) grip = 1.5;
   if (k.airborne) grip = 0.3;
   const fx = Math.sin(k.heading) * k.speed, fz = Math.cos(k.heading) * k.speed;
