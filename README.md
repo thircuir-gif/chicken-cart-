@@ -1,0 +1,40 @@
+# Chicken Cart 🐔
+
+A clay-looking 3D kart racer for the browser: chickens in farm carts racing
+through a world seen from chicken height. 1–2 players on one screen
+(split-screen) against computer chickens, three farm tracks, worms, beetles,
+grasshoppers — and eggs you really shouldn't break.
+
+## Play
+
+Online: https://thircuir-gif.github.io/chicken-cart-/
+
+## Controls
+
+| | Player 1 | Player 2 |
+|---|---|---|
+| Drive / steer / brake | W A S D | Arrow keys |
+| Use item | Space | Enter or right Shift |
+| Look behind | Q | / |
+| Pause | Esc | Esc |
+
+Game controllers work too: the first controller is player 1, the second is player 2.
+
+## Run it on your computer
+
+```bash
+npm install
+npm run dev
+```
+
+Then open the address it prints. `npm test` runs the tests, `npm run build`
+makes the website in `dist/`.
+
+## Publishing
+
+Every push to `main` is built and published by GitHub Actions. One-time
+setup in the repository: **Settings → Pages → Source: GitHub Actions**.
+
+## Design
+
+See `docs/superpowers/specs/2026-12-14-chicken-cart-design.md`.
