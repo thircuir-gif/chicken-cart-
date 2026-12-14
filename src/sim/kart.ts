@@ -9,19 +9,29 @@ export type KartState = {
   topMul: number;
   /** Visual-only lean/wobble state, -1..1. */
   steerVis: number;
+  /** Current turn rate (rad/s); builds toward the stick with yaw inertia. */
+  yawRate: number;
+  /** Last step's acceleration along / across the kart (cm/s²), for the suspension look. */
+  lonAcc: number; latAcc: number;
 };
+
+/** Per-racer handling modifiers (difficulty). */
+export type KartOpts = { gripMul?: number; driftChargeMul?: number };
 
 export const KART_RADIUS = 18;
 const GRAVITY = 980;
 const SURFACE_TOP: Record<Surface, number> = { road: 1, straw: 0.9, water: 0.8, mud: 0.7, grass: 0.45 };
 const SURFACE_GRIP: Record<Surface, number> = { road: 10, straw: 8, water: 5, mud: 3.3, grass: 6 };
 
+/** How heavy a chicken + cart feels: weight 1 → 0.95, 5 → 1.35. */
+export function massFor(s: Stats): number { return 0.85 + 0.1 * s.weight; }
+
 export function topSpeedFor(s: Stats): number { return 600 + 60 * s.speed; }
 export function time90For(s: Stats): number { return 2.6 - 0.3 * s.accel; }
 
 export function newKart(pos: Vec3, heading: number): KartState {
   return { pos: { ...pos }, vel: { x: 0, y: 0, z: 0 }, heading, speed: 0, vy: 0, airborne: false,
-    spinTimer: 0, stunTimer: 0, boostTimer: 0, boostPower: 1, slipTimer: 0, topMul: 1, steerVis: 0 };
+    spinTimer: 0, stunTimer: 0, boostTimer: 0, boostPower: 1, slipTimer: 0, topMul: 1, steerVis: 0, yawRate: 0, lonAcc: 0, latAcc: 0 };
 }
 
 export function applyBoost(k: KartState, seconds: number, power: number): void {
@@ -36,21 +46,24 @@ export function spinOut(k: KartState, seconds: number): void {
 }
 
 /** One physics step on flat ground of the given surface. Vertical motion is in `stepVertical`. */
-export function stepKart(k: KartState, input: PlayerInput, stats: Stats, surface: Surface, dt: number): void {
+export function stepKart(k: KartState, input: PlayerInput, stats: Stats, surface: Surface, dt: number, opts: KartOpts = {}): void {
+  const m = massFor(stats);
+  const v0x = k.vel.x, v0z = k.vel.z;
   const spinning = k.spinTimer > 0;
   const inp = spinning ? { steer: 0, throttle: 0, brake: 0 } : input;
   let top = topSpeedFor(stats) * k.topMul;
   if (!k.airborne) top *= SURFACE_TOP[surface];
   if (k.boostTimer > 0) top *= k.boostPower;
   if (k.stunTimer > 0) top *= 0.5;
-  const kAcc = Math.LN10 / time90For(stats);
+  const kAcc = Math.LN10 / time90For(stats) / m;
 
   if (spinning) {
     k.speed *= Math.exp(-3 * dt);
     k.heading += 11 * dt;
+    k.yawRate = 0;
   } else if (!k.airborne) {
     if (inp.brake > 0 && k.speed > 1) {
-      k.speed = Math.max(0, k.speed - 1300 * inp.brake * dt);
+      k.speed = Math.max(0, k.speed - (1300 / m) * inp.brake * dt);
     } else if (inp.brake > 0) {
       const target = -top * 0.35 * inp.brake;
       k.speed += (target - k.speed) * (1 - Math.exp(-kAcc * dt));
@@ -59,7 +72,7 @@ export function stepKart(k: KartState, input: PlayerInput, stats: Stats, surface
       const rate = k.speed > target ? kAcc * 1.5 : kAcc;
       k.speed += (target - k.speed) * (1 - Math.exp(-rate * dt));
     } else {
-      k.speed *= Math.exp(-0.9 * dt);
+      k.speed *= Math.exp((-0.9 / m) * dt);
       if (k.speed > top) k.speed += (top - k.speed) * (1 - Math.exp(-kAcc * dt));
     }
   }
@@ -71,12 +84,15 @@ export function stepKart(k: KartState, input: PlayerInput, stats: Stats, surface
     if (k.airborne) turn *= 0.4;
     let steer = inp.steer;
     if (k.slipTimer > 0) steer = steer * 0.4 + Math.sin(k.slipTimer * 14) * 0.6;
-    k.heading -= turn * steer * Math.sign(k.speed || 1) * dt;
+    const targetYaw = turn * steer * Math.sign(k.speed || 1);
+    k.yawRate += (targetYaw - k.yawRate) * (1 - Math.exp(-(7 / m) * dt));
+    k.heading -= k.yawRate * dt;
     k.steerVis += (steer - k.steerVis) * Math.min(1, 8 * dt);
   }
 
   // grip: velocity follows the nose; low grip = slide
-  let grip = SURFACE_GRIP[surface];
+  const frac = Math.min(1.2, Math.abs(k.speed) / topSpeedFor(stats));
+  let grip = Math.max(2, (SURFACE_GRIP[surface] * (opts.gripMul ?? 1) * (1 - 0.7 * frac * frac)) / m);
   if (k.slipTimer > 0) grip = 1.5;
   if (k.airborne) grip = 0.3;
   const fx = Math.sin(k.heading) * k.speed, fz = Math.cos(k.heading) * k.speed;
@@ -85,6 +101,10 @@ export function stepKart(k: KartState, input: PlayerInput, stats: Stats, surface
   k.vel.z += (fz - k.vel.z) * g;
   k.pos.x += k.vel.x * dt;
   k.pos.z += k.vel.z * dt;
+  const ax = (k.vel.x - v0x) / dt, az = (k.vel.z - v0z) / dt;
+  const sh = Math.sin(k.heading), ch = Math.cos(k.heading);
+  k.lonAcc = ax * sh + az * ch;
+  k.latAcc = -ax * ch + az * sh;
 
   k.spinTimer = Math.max(0, k.spinTimer - dt);
   k.stunTimer = Math.max(0, k.stunTimer - dt);

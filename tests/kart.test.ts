@@ -1,5 +1,5 @@
 import { describe, it, expect } from 'vitest';
-import { newKart, stepKart, applyBoost, spinOut, collideKarts, topSpeedFor } from '../src/sim/kart';
+import { newKart, stepKart, applyBoost, spinOut, collideKarts, topSpeedFor, massFor } from '../src/sim/kart';
 import { NO_INPUT, type PlayerInput } from '../src/core/input';
 import type { Stats } from '../src/data/chickens';
 
@@ -81,5 +81,59 @@ describe('kart', () => {
     const da = Math.abs(a.pos.z - 0), db = Math.abs(b.pos.z - 20);
     expect(db).toBeGreaterThan(da);
     expect(Math.hypot(a.pos.x - b.pos.x, a.pos.z - b.pos.z)).toBeGreaterThanOrEqual(35.9);
+  });
+});
+
+describe('kart weight', () => {
+  const light: Stats = { ...base, weight: 1 }, heavy: Stats = { ...base, weight: 5 };
+  const at = (speed: number) => { const k = newKart({ x: 0, y: 0, z: 0 }, 0); k.speed = speed; k.vel = { x: 0, y: 0, z: speed }; return k; };
+  const slip = (k: ReturnType<typeof newKart>) => {
+    const v = Math.hypot(k.vel.x, k.vel.z);
+    const c = (k.vel.x * Math.sin(k.heading) + k.vel.z * Math.cos(k.heading)) / Math.max(v, 1e-6);
+    return Math.acos(Math.max(-1, Math.min(1, c)));
+  };
+  it('mass grows with the weight stat', () => {
+    expect(massFor(light)).toBeCloseTo(0.95);
+    expect(massFor(heavy)).toBeCloseTo(1.35);
+  });
+  it('heavier chicken builds speed more slowly', () => {
+    const a = at(0), b = at(0);
+    run(a, go, light, 1); run(b, go, heavy, 1);
+    expect(a.speed).toBeGreaterThan(b.speed * 1.1);
+  });
+  it('heavier chicken coasts further', () => {
+    const a = at(600), b = at(600);
+    run(a, NO_INPUT, light, 1); run(b, NO_INPUT, heavy, 1);
+    expect(b.speed).toBeGreaterThan(a.speed);
+  });
+  it('steering builds up instead of snapping', () => {
+    const k = at(500);
+    const h0 = k.heading;
+    stepKart(k, { ...go, steer: 1 }, base, 'road', DT);
+    const first = Math.abs(k.heading - h0);
+    run(k, { ...go, steer: 1 }, base, 0.5);
+    const h1 = k.heading;
+    stepKart(k, { ...go, steer: 1 }, base, 'road', DT);
+    const later = Math.abs(k.heading - h1);
+    expect(first).toBeLessThan(later * 0.4);
+  });
+  it('heavy turns in slower than light', () => {
+    const a = at(500), b = at(500);
+    run(a, { ...go, steer: 1 }, light, 0.25); run(b, { ...go, steer: 1 }, heavy, 0.25);
+    expect(Math.abs(a.heading)).toBeGreaterThan(Math.abs(b.heading) * 1.15);
+  });
+  it('fast corners slide wide', () => {
+    const top = topSpeedFor(base);
+    const fast = at(top), slow = at(top * 0.4);
+    run(fast, { ...go, steer: 1 }, base, 1); run(slow, { ...NO_INPUT, throttle: 0.4, steer: 1 }, base, 1);
+    expect(slip(fast)).toBeGreaterThan(slip(slow) * 2);
+  });
+  it('light kart is knocked at least 3x harder than heavy in a bump', () => {
+    const a = newKart({ x: 0, y: 0, z: 0 }, 0), b = newKart({ x: 0, y: 0, z: 30 }, Math.PI);
+    a.speed = 300; b.speed = 300;
+    a.vel = { x: 0, y: 0, z: 300 }; b.vel = { x: 0, y: 0, z: -300 };
+    collideKarts(a, 5, b, 1);
+    const dva = Math.abs(a.vel.z - 300), dvb = Math.abs(b.vel.z + 300);
+    expect(dvb).toBeGreaterThan(dva * 3);
   });
 });

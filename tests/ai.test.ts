@@ -3,6 +3,10 @@ import { createRaceSim } from '../src/sim/setup';
 import { TRACKS } from '../src/sim/tracks';
 import type { ChickenId } from '../src/data/chickens';
 
+/** Winner times (s) before the weight physics, seed 7; races must stay within ±15%. */
+export const BASELINE: Record<string, number> = { garden: 79.8, barnyard: 112.0, coop: 115.7 };
+const BASELINE_EGGS: Record<string, number> = { garden: 0, barnyard: 0, coop: 6 };
+void BASELINE_EGGS;
 const SIX: ChickenId[] = ['henrietta', 'rooster', 'fluffy', 'speckles', 'fred', 'duchess'];
 
 function runAll(trackIdx: number, seed = 7) {
