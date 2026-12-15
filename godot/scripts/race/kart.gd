@@ -21,6 +21,7 @@ var input := KartInput.new()
 var tuning: KartTuning = KartTuning.preset(&"medium")
 var easy := false
 var grip_mul := 1.0
+var speed_mul := 1.0   # computer drivers: skill and catch-up
 var kernels := 0
 var track_path: TrackPath = null
 
@@ -91,6 +92,9 @@ func surface() -> StringName:
 func drift_level() -> int:
 	return _drift_level
 
+func drift_direction() -> float:
+	return _drift_dir if _drifting else 0.0
+
 func is_drifting() -> bool:
 	return _drifting
 
@@ -113,7 +117,7 @@ func is_invincible() -> bool:
 	return _invincible > 0.0
 
 func top_speed() -> float:
-	var t: float = tuning.top_speed * (1.0 + 0.01 * kernels) * SURFACE_SPEED.get(surface(), 1.0)
+	var t: float = tuning.top_speed * speed_mul * (1.0 + 0.01 * kernels) * SURFACE_SPEED.get(surface(), 1.0)
 	if _boost > 0.0:
 		t = maxf(t, tuning.top_speed) * (1.0 + tuning.boost_power * _boost_power)
 	if _invincible > 0.0:
