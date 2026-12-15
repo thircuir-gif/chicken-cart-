@@ -115,4 +115,8 @@ func _use_items(dt: float, race: RaceManager) -> void:
 	if _item_wait > 0.0:
 		return
 	_item_wait = rng.randf_range(0.3, 1.2)
-	# item choice is added with the items (Task 6)
+	var want := Items.ai_choice(racer, race, rng)
+	if want == &"forward":
+		racer.kart.input.item = true
+	elif want == &"back":
+		racer.kart.input.item_back = true

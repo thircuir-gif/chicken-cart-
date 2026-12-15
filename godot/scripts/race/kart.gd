@@ -59,6 +59,8 @@ func _ready() -> void:
 	linear_damp_mode = RigidBody3D.DAMP_MODE_REPLACE
 	linear_damp = 0.0
 	lock_rotation = true
+	collision_layer = 2   # karts; the world is layer 1
+	collision_mask = 3
 	continuous_cd = true
 	can_sleep = false
 	contact_monitor = true

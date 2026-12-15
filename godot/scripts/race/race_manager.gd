@@ -9,6 +9,11 @@ signal leader_lap_changed(lap: int)
 signal racer_finished(racer: Racer)
 signal race_over(results: Array)
 signal respawned(racer: Racer)
+signal item_got(racer: Racer, kind: StringName)
+signal item_used(racer: Racer, kind: StringName)
+signal item_hit(victim: Racer, kind: StringName, by: Racer)
+signal kernel_got(racer: Racer)
+signal muck_splat(racer: Racer)
 
 enum State { IDLE, COUNTDOWN, RACING, DONE }
 
@@ -17,6 +22,7 @@ const COUNTDOWN := 3.0
 const AFTER_HUMANS := 30.0
 
 var track: Track
+var items: ItemSystem
 var racers: Array[Racer] = []
 var drivers: Array = []     # objects with think(delta, race)
 var state := State.IDLE
@@ -54,6 +60,10 @@ func setup(t: Track, entrants: Array[Dictionary]) -> void:
 		r.race_dist = pr.dist - track.path.length
 		k.fell.connect(_on_fell.bind(r))
 		racers.append(r)
+	items = ItemSystem.new()
+	items.name = "Items"
+	add_child(items)
+	items.setup(self, 1 + entrants.size())
 	_update_places()
 
 func add_driver(d: Object) -> void:
