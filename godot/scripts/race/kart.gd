@@ -46,6 +46,7 @@ var _invuln := 0.0
 var _shield := 0.0
 var _invincible := 0.0
 var _fell := false
+var _stall := 0.0
 var _lean := 0.0
 var _visual_up := Vector3.UP
 
@@ -210,10 +211,17 @@ func _end_drift(give_boost: bool) -> void:
 		_drift_level = 0
 		drift_level_changed.emit(0)
 
+## Engine stalls (too-early start): no throttle for `seconds`.
+func stall(seconds: float) -> void:
+	_stall = seconds
+
 func _physics_process(dt: float) -> void:
+	if freeze:
+		linear_velocity = Vector3.ZERO
+		return
 	var was_ground := _on_ground
 	_ground_probe()
-	for t in ["_boost", "_spin", "_flip", "_invuln", "_shield", "_invincible"]:
+	for t in ["_boost", "_spin", "_flip", "_invuln", "_shield", "_invincible", "_stall"]:
 		set(t, maxf(0.0, get(t) - dt))
 	if _spin == 0.0 and _flip == 0.0 and _stun_total > 0.0 and (get_meta(&"was_stunned", false)):
 		_invuln = maxf(_invuln, 1.0)
@@ -221,7 +229,7 @@ func _physics_process(dt: float) -> void:
 
 	var stunned := _spin > 0.0 or _flip > 0.0
 	var steer := 0.0 if stunned else clampf(input.steer, -1.0, 1.0)
-	var throttle := 0.0 if stunned else clampf(input.throttle, 0.0, 1.0)
+	var throttle := 0.0 if (stunned or _stall > 0.0) else clampf(input.throttle, 0.0, 1.0)
 	var brake := 0.0 if stunned else clampf(input.brake, 0.0, 1.0)
 	var drift_pressed := input.drift and not _drift_prev
 	_drift_prev = input.drift
