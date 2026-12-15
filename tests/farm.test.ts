@@ -169,3 +169,48 @@ describe('farm: computer chickens', () => {
     expect(aware.passed).toBe(true);
   });
 });
+
+describe('farm: background life', () => {
+  it('the sheepdog runs beside a kart in its stretch, off the road, barking, and goes home after', () => {
+    const { race, f, path } = setup({ dog: { from: 0.2, to: 0.4, home: 0.2 } });
+    placeAt(race, 0, 0.25);
+    const k = race.racers[0].kart;
+    let barks = 0, minOff = Infinity, maxRun = 0;
+    for (let i = 0; i < 3 * 60; i++) {
+      // the kart cruises along the stretch
+      const t = 0.25 + (i / 180) * 0.1;
+      placeAt(race, 0, t); k.speed = 600;
+      race.step(new Map(), 1 / 60);
+      barks += race.events.filter((e) => e.type === 'bark').length; race.events.length = 0;
+      const pr = path.project(f.dog.pos);
+      if (i > 90) { minOff = Math.min(minOff, Math.abs(pr.lateral) - pr.width / 2); maxRun = Math.max(maxRun, pr.t); }
+    }
+    expect(barks).toBeGreaterThan(0);
+    expect(minOff).toBeGreaterThan(30);
+    expect(maxRun).toBeGreaterThan(0.3);
+    placeAt(race, 0, 0.8);
+    stepN(race, 12);
+    expect(path.project(f.dog.pos).t).toBeLessThan(0.23);
+  });
+  it('crows take off with a caw when a kart comes close, and settle again later', () => {
+    const { race, f } = setup({ crows: [{ t: 0.3, lateral: 400 }] });
+    placeAt(race, 0, 0.9);
+    stepN(race, 1);
+    expect(f.crows[0].fly).toBe(0);
+    placeAt(race, 0, 0.3); race.racers[0].kart.speed = 500;
+    race.events.length = 0;
+    race.step(new Map(), 1 / 60);
+    expect(types(race)).toContain('caw');
+    expect(f.crows[0].fly).toBeGreaterThan(0);
+    placeAt(race, 0, 0.9);
+    stepN(race, 12);
+    expect(f.crows[0].fly).toBe(0);
+  });
+  it('the cow moos at karts going past her stall (not every frame)', () => {
+    const { race } = setup({ cow: { t: 0.3 } });
+    placeAt(race, 0, 0.3);
+    race.events.length = 0;
+    stepN(race, 3);
+    expect(types(race).filter((t) => t === 'moo').length).toBe(1);
+  });
+});

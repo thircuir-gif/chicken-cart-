@@ -16,7 +16,7 @@ const ASSIST_TUNE = { from: 0.3, gain: 6 };
 
 export type RaceEventType = 'count' | 'go' | 'lap' | 'finalLap' | 'finish' | 'respawn' | 'boost' | 'hit' | 'eggCrack'
   | 'henChase' | 'henPeck' | 'itemGot' | 'itemUse' | 'worm' | 'bump' | 'wall' | 'jump' | 'land' | 'slip' | 'beeHit'
-  | 'honk' | 'oink' | 'farmHit' | 'splash' | 'rainStart' | 'rainEnd';
+  | 'honk' | 'oink' | 'farmHit' | 'splash' | 'rainStart' | 'rainEnd' | 'bark' | 'caw' | 'moo';
 export type RaceEvent = { type: RaceEventType; racer: number; data?: unknown };
 
 export type Racer = {

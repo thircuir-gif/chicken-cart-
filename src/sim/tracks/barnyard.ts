@@ -4,6 +4,8 @@ import { lineProps, propAt } from './builder';
 import { BARN_FLAT, BARN_RAMP, LANE_GAP, LOFT_Y, barnyardBuilder } from './barnyardLayout';
 
 const WIDTH = 300, BARN_WIDTH = 270;
+/** Stalls along the ground lane: how far in from the doors the cow and the goat stand. */
+export const COW_AT = 450, GOAT_AT = 950;
 /** Barn size (cm): depth along the lanes, full width, measured from the front gable. */
 export const BARN_DEPTH = BARN_FLAT + BARN_RAMP + LANE_GAP + 420;
 export const BARN_HALF_W = LANE_GAP + BARN_WIDTH / 2 + 260;
@@ -98,7 +100,10 @@ export function buildBarnyard(): TrackDef {
   P.push(...lineProps(path, field, fieldEnd, 700, ['hayBale', 'strawPile', 'rock'], { minOff: 220, maxOff: 900, seed: 23 }));
   P.push(...lineProps(path, landing, field, 500, ['fencePost'], { minOff: 380, maxOff: 420, scale: [1, 1], seed: 25 }));
   P.push(...lineProps(path, 0, 0.999, 2500, ['tree'], { minOff: 2600, maxOff: 4200, scale: [1.5, 2.3], seed: 24 }));
-  def.farm = { tractor: { t: crossing, period: 14 }, pig: { t: off(pen, -900), period: 11 }, spreader: { from: off(field, 300), to: off(fieldEnd, -300) }, rain: { lap: 2, duration: 25 } };
+  def.farm = { tractor: { t: crossing, period: 14 }, pig: { t: off(pen, -900), period: 11 }, spreader: { from: off(field, 300), to: off(fieldEnd, -300) }, rain: { lap: 2, duration: 25 },
+    dog: { from: field, to: fieldEnd, home: off(field, 500) },
+    crows: [{ t: off(field, 1500), lateral: 650 }, { t: off(field, 3600), lateral: -600 }, { t: off(landing, 300), lateral: 520 }, { t: off(home, 900), lateral: -520 }, { t: off(penEnd, 300), lateral: 600 }],
+    cow: { t: off(barnIn, COW_AT) } };
   void rampStart; void LOFT_Y;
   return def;
 }

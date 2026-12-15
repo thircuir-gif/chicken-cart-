@@ -22,6 +22,12 @@ export type FarmDef = {
   pig?: { t: number; period: number };
   spreader?: { from: number; to: number };
   rain?: { lap: number; duration: number };
+  /** Sheepdog that runs beside karts between `from` and `to`, kennel at `home`. */
+  dog?: { from: number; to: number; home: number };
+  /** Crows perched beside the road. */
+  crows?: { t: number; lateral: number }[];
+  /** The cow's stall in the barn. */
+  cow?: { t: number };
 };
 
 export type TrackId = 'garden' | 'barnyard' | 'coop';

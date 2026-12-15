@@ -1,6 +1,6 @@
 import { collideCircle } from './kart';
 import type { Race, RaceSystem, Racer } from './race';
-import type { FarmDef, TrackDef, Vec3 } from './trackDef';
+import { inRange, type FarmDef, type TrackDef, type Vec3 } from './trackDef';
 import type { TrackPath } from './trackPath';
 
 /** Seconds the tractor takes to drive from one side of the farm lane to the other. */
@@ -10,6 +10,9 @@ const PIG_R = 50, PIG_STUN = 0.3, OINK_NEAR = 500, OINK_GAP = 4;
 const MUD_R = 160;
 const RAIN_RAMP = 3, RAIN_GRIP = 0.8;
 const HIT_GAP = 1;
+const DOG_RUN = 1100, DOG_HOME = 500, DOG_SIDE = 170, BARK_GAP = 2.5;
+const CROW_NEAR = 700, CROW_FLY = 8;
+const MOO_NEAR = 450, MOO_GAP = 8;
 
 /** The farm going about its business around the race. Pure sim: positions, effects, events. */
 export class Farm implements RaceSystem {
@@ -20,7 +23,13 @@ export class Farm implements RaceSystem {
   raining = 0;
   /** Where along the lap the spreader dropped the current mud (render follows it). */
   mudT = -1;
+  /** Sheepdog: progress and lateral offset beside the road; running while chasing a kart. */
+  dog = { t: 0, lat: 0, pos: { x: 0, y: 0, z: 0 } as Vec3, heading: 0, running: false };
+  /** Crow flocks: where they perch and how long until they land again (0 = perched). */
+  crows: { home: Vec3; fly: number }[] = [];
   private time = 0;
+  private barkCd = 0;
+  private mooCd = 0;
   private period = -1;
   private oinkCd = 0;
   private cooldown = new Map<number, number>();
@@ -32,6 +41,13 @@ export class Farm implements RaceSystem {
     this.def = track.farm ?? {};
     this.placeTractor(0);
     this.placePig();
+    if (this.def.dog) { this.dog.t = this.def.dog.home; this.dog.lat = path.widthAt(this.dog.t) / 2 + DOG_SIDE + 150; this.placeDog(); }
+    for (const c of this.def.crows ?? []) {
+      const p = path.pointAt(c.t), tg = path.tangentAt(c.t);
+      const home = { x: p.x - tg.z * c.lateral, y: 0, z: p.z + tg.x * c.lateral };
+      home.y = path.project(home, c.t).groundY;
+      this.crows.push({ home, fly: 0 });
+    }
   }
 
   step(race: Race, dt: number): void {
@@ -81,6 +97,19 @@ export class Farm implements RaceSystem {
       if (inside) this.inMud.add(r.id); else this.inMud.delete(r.id);
     }
 
+    if (this.def.dog) this.stepDog(race, active, dt);
+    for (const c of this.crows) {
+      if (c.fly > 0) { c.fly = Math.max(0, c.fly - dt); continue; }
+      const r = active.find((o) => Math.hypot(o.kart.pos.x - c.home.x, o.kart.pos.z - c.home.z) < CROW_NEAR);
+      if (r) { c.fly = CROW_FLY; race.emit('caw', r.id); }
+    }
+    if (this.def.cow) {
+      this.mooCd -= dt;
+      const s = this.path.pointAt(this.def.cow.t);
+      const r = active.find((o) => Math.hypot(o.kart.pos.x - s.x, o.kart.pos.z - s.z) < MOO_NEAR && Math.abs(o.kart.pos.y - s.y) < 100);
+      if (r && this.mooCd <= 0) { this.mooCd = MOO_GAP; race.emit('moo', r.id); }
+    }
+
     if (this.rainLeft > 0) {
       this.rainLeft -= dt;
       this.raining = Math.min(1, this.raining + dt / RAIN_RAMP);
@@ -89,6 +118,32 @@ export class Farm implements RaceSystem {
       if (this.raining === 0) race.emit('rainEnd', -1);
     }
     race.weatherGrip = 1 - (1 - RAIN_GRIP) * this.raining;
+  }
+
+  /** The dog runs beside the front-most kart in its stretch (never on the road), else trots home. */
+  private stepDog(race: Race, active: Racer[], dt: number): void {
+    const dd = this.def.dog!, len = this.path.length;
+    const chase = active.filter((r) => inRange(r.t, dd.from, dd.to)).sort((a, b) => b.progress - a.progress)[0];
+    const side = this.path.widthAt(this.dog.t) / 2 + DOG_SIDE;
+    let tgtT: number, tgtLat: number, speed: number;
+    if (chase) { tgtT = (chase.t - 120 / len + 1) % 1; tgtLat = side; speed = DOG_RUN; }
+    else { tgtT = dd.home; tgtLat = side + 150; speed = DOG_HOME; }
+    if (chase && !this.dog.running) { this.barkCd = BARK_GAP; race.emit('bark', chase.id); }
+    this.dog.running = !!chase;
+    if (chase) { this.barkCd -= dt; if (this.barkCd <= 0) { this.barkCd = BARK_GAP; race.emit('bark', chase.id); } }
+    let d = tgtT - this.dog.t; if (d > 0.5) d -= 1; if (d < -0.5) d += 1;
+    const step = Math.min(Math.abs(d) * len, speed * dt);
+    this.dog.t = (this.dog.t + Math.sign(d) * step / len + 1) % 1;
+    this.dog.lat += (tgtLat - this.dog.lat) * Math.min(1, 3 * dt);
+    this.placeDog(d);
+  }
+
+  private placeDog(dir = 1): void {
+    const c = this.path.pointAt(this.dog.t), tg = this.path.tangentAt(this.dog.t);
+    const pos = { x: c.x - tg.z * this.dog.lat, y: 0, z: c.z + tg.x * this.dog.lat };
+    pos.y = this.path.project(pos, this.dog.t).groundY;
+    this.dog.pos = pos;
+    this.dog.heading = Math.atan2(tg.x, tg.z) + (dir < 0 ? Math.PI : 0);
   }
 
   private hit(race: Race, r: Racer, stun: number, what: string): void {
