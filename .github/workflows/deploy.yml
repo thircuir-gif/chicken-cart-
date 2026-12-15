@@ -26,6 +26,11 @@ jobs:
       - run: npm ci
       - run: npm test
       - run: npm run build
+      - name: Godot (preview at /next/)
+        run: |
+          tools/godot-setup.sh
+          godot/tests/run.sh
+          tools/godot-export.sh
       - uses: actions/upload-pages-artifact@v3
         with:
           path: dist

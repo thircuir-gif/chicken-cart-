@@ -4,3 +4,6 @@ dist/
 e2e/shots/
 test-results/
 playwright-report/
+godot/.godot/
+art/__pycache__/
+*.blend1
