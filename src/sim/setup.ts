@@ -41,6 +41,7 @@ export function createRaceSim(def: TrackDef, chickens: ChickenId[], humans: (0 |
     ai.set(r.id, d);
     race.drivers.set(r.id, d);
   }
+  if (farm) for (const d of ai.values()) d.farm = farm;
   // finished humans are driven home by the computer
   for (const r of race.racers) if (!race.drivers.has(r.id)) race.drivers.set(r.id, ai.get(r.id)!);
   return { race, path, def, entities, farm, items, ai };

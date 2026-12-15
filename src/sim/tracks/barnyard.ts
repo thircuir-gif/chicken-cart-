@@ -53,7 +53,7 @@ export function buildBarnyard(): TrackDef {
   def.grasshoppers.push({ t: off(hayEnd, 900), lateral: 0 }, { t: off(crest2, 700), lateral: 50 }, { t: off(field, 4200), lateral: -40 }, { t: off(farmhouse, 600), lateral: 30 });
   def.eggClutches.push(
     { t: off(barnIn, 1100), lateral: 80, count: 2 }, { t: off(loftLane, 1500), lateral: 80, count: 3 },
-    { t: off(penEnd, 900), lateral: -90, count: 2 }, { t: off(fieldEnd, 1200), lateral: 90, count: 2 },
+    { t: off(penEnd, 900), lateral: -90, count: 2 }, { t: off(fieldEnd, 1600), lateral: -90, count: 2 },
   );
 
   const P = def.props;

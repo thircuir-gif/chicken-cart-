@@ -142,3 +142,30 @@ describe('farm on real tracks', () => {
     expect(createRaceSim(TRACKS[0], SIX, [0, null, null, null, null, null], 1).farm).toBeNull();
   });
 });
+
+import { AiDriver } from '../src/sim/ai';
+
+describe('farm: computer chickens', () => {
+  const approach = (aware: boolean) => {
+    const { race, f, path } = setup({ tractor: { t: 0.25, period: 12 } });
+    const d = new AiDriver(1, 0.8, () => 0.5, path, null);
+    if (aware) d.farm = f;
+    race.drivers.set(1, d);
+    for (let i = 0; i < 30 * 60 && path.project(f.tractor.pos).lateral * -1 < 500; i++) race.step(new Map(), 1 / 60);
+    for (let i = 0; i < 30 * 60 && Math.abs(path.project(f.tractor.pos).lateral) > 500; i++) race.step(new Map(), 1 / 60);
+    const t0 = 0.25 - 1200 / path.length;
+    placeAt(race, 1, t0);
+    const k = race.racers[1].kart;
+    k.speed = 700; k.vel = { x: path.tangentAt(t0).x * 700, y: 0, z: path.tangentAt(t0).z * 700 };
+    race.events.length = 0;
+    let hits = 0;
+    for (let i = 0; i < 4 * 60; i++) { race.step(new Map(), 1 / 60); hits += race.events.filter((e) => e.type === 'farmHit' && e.racer === 1).length; race.events.length = 0; }
+    return { hits, passed: race.racers[1].t > 0.25 };
+  };
+  it('they wait for the tractor instead of driving into it', () => {
+    expect(approach(false).hits).toBeGreaterThan(0); // the scenario really is a collision course
+    const aware = approach(true);
+    expect(aware.hits).toBe(0);
+    expect(aware.passed).toBe(true);
+  });
+});

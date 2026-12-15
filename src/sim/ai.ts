@@ -2,6 +2,7 @@ import type { PlayerInput } from '../core/input';
 import { topSpeedFor } from './kart';
 import type { Driver, Race, Racer } from './race';
 import type { Entities } from './entities';
+import type { Farm } from './farm';
 import type { TrackPath } from './trackPath';
 
 type Obstacle = { t: number; lateral: number; r: number };
@@ -32,6 +33,8 @@ export class AiDriver implements Driver {
   private itemHeld = 0;
   private drifting = false;
   private obstacles: Obstacle[];
+  /** The farm, when the track has one: the tractor and the pig are dodged too. */
+  farm: Farm | null = null;
 
   constructor(private racerId: number, readonly skill: number, private rng: () => number, private path: TrackPath, private entities: Entities | null) {
     this.phase = rng() * 100;
@@ -58,6 +61,24 @@ export class AiDriver implements Driver {
       if (d > -30 && d < 900) hazards.push({ d, lat: pr.lateral, r: 24 + 22 });
     }
     for (const o of this.obstacles) { const d = tdist(o.t); if (d > -30 && d < 1000) hazards.push({ d, lat: o.lateral, r: o.r + 18 + 25 }); }
+    // the pig is a moving hazard; the tractor is waited for (below)
+    let tractorStop = false, pigSlow = false;
+    if (this.farm) {
+      const f = this.farm, fd = f.def;
+      if (fd.pig) {
+        const pr = path.project(f.pig.pos, r.t); const d = tdist(pr.t);
+        if (d > -30 && d < 900) hazards.push({ d, lat: pr.lateral, r: 50 + 60 });
+        // ease off for the pig when it is close and in the way
+        if (d > 0 && d < 500 && Math.abs(pr.lateral - path.project(k.pos, r.t).lateral) < 160) pigSlow = true;
+      }
+      if (fd.tractor) {
+        const d = tdist(fd.tractor.t);
+        const tl = path.project(f.tractor.pos, fd.tractor.t).lateral;
+        const blocking = Math.abs(tl) < path.widthAt(fd.tractor.t) / 2 + 170 + 60;
+        // stopping distance at this speed, plus room for the tractor's bulk
+        if (blocking && d > 0 && d < 260 + Math.abs(k.speed) * 0.55) tractorStop = true;
+      }
+    }
     const eggsNear = hazards.some((h) => h.r < 50 && h.d < 900);
     const look = eggsNear ? 260 + 0.2 * Math.abs(k.speed) : 380 + 0.4 * Math.abs(k.speed);
     const tt = ahead(look);
@@ -93,6 +114,8 @@ export class AiDriver implements Driver {
     if (bend > 1.4 && k.speed > top * 0.65) { throttle = 0; brake = 0.4; }
     if (Math.abs(diff) > 1.6) { throttle = 0.6; }
     if (eggsNear && k.speed > top * AI_TUNE.eggSpeed) throttle = 0;
+    if (pigSlow && k.speed > top * 0.5) throttle = 0;
+    if (tractorStop) { throttle = 0; brake = k.speed > 60 ? 1 : 0; }
 
     // drift through long corners (never near eggs)
     if (!this.drifting && !eggsNear && bend > AI_TUNE.driftIn && k.speed > top * 0.6 && Math.abs(steer) > 0.4) this.drifting = true;
