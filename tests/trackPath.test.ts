@@ -103,3 +103,30 @@ describe('TrackPath', () => {
     expect(r.surface).toBe('mud');
   });
 });
+
+describe('embankments', () => {
+  // a straight-ish loop with a 200 cm hill on one side
+  const pts: Vec3[] = [];
+  for (let i = 0; i < 40; i++) {
+    const a = (i / 40) * Math.PI * 2;
+    pts.push({ x: Math.cos(a) * 3000, y: Math.max(0, Math.sin(a)) * 200, z: Math.sin(a) * 3000 });
+  }
+  const top = { x: 0, z: 3000 }; // y = 200 here, road runs along x
+  it('without embank the ground beside a raised road is flat field', () => {
+    const p = new TrackPath(baseDef(pts, 300));
+    expect(p.project({ x: top.x, y: 0, z: top.z + 450 }).groundY).toBe(0);
+  });
+  it('with embank the ground slopes down from the road edge to the field', () => {
+    const p = new TrackPath({ ...baseDef(pts, 300), embank: true });
+    const near = p.project({ x: top.x, y: 0, z: top.z + 450 }).groundY;
+    expect(near).toBeGreaterThan(20);
+    expect(near).toBeLessThan(200);
+    expect(p.project({ x: top.x, y: 0, z: top.z + 3000 }).groundY).toBe(0);
+    // inside, towards the middle of the loop, too
+    expect(p.project({ x: top.x, y: 0, z: top.z - 450 }).groundY).toBeGreaterThan(20);
+  });
+  it('railings switch embankments off (bridges stay bridges)', () => {
+    const p = new TrackPath({ ...baseDef(pts, 300), embank: true, walls: [{ from: 0, to: 0.999 }] });
+    expect(p.project({ x: top.x, y: 0, z: top.z + 450 }).groundY).toBe(0);
+  });
+});

@@ -149,6 +149,7 @@ export function buildTrackMesh(def: TrackDef, path: TrackPath): THREE.Group {
       const y = path.ys[i];
       if (y < 4) continue;
       const t = path.s[i] / path.length;
+      if (def.embank && !path.hasWall(t)) continue; // sits on a bank, not on stilts
       const w = path.ws[i] / 2, rx = -path.tz[i], rz = path.tx[i], h = Math.atan2(path.tx[i], path.tz[i]);
       // slab underside
       if (i % 2 === 0) P.push(part(rbox(path.ws[i] + 40, 14, 110, 5), 0x9a8b78, { p: [path.xs[i], y - 7, path.zs[i]], r: [0, h, 0] }, 1));
@@ -187,6 +188,8 @@ export function buildTrackMesh(def: TrackDef, path: TrackPath): THREE.Group {
       const pr = path.project({ x, y: 0, z });
       const far = Math.abs(pr.lateral) - pr.width / 2;
       if (far > 900) pos.setY(i, -1 + Math.max(0, fbm3(x * 0.0006, 0, z * 0.0006, 9, 3)) * Math.min(1, (far - 900) / 3000) * 900);
+      // hilly tracks: the field rises to meet the road (a touch below it so the road sits on top)
+      if (def.embank && pr.groundY > 0) pos.setY(i, Math.max(pos.getY(i), pr.groundY - (pr.onRoad ? 7 : 2)));
       const n = fbm3(x * 0.0012, 1, z * 0.0012, 4, 3);
       const c = gc.clone().lerp(dark, Math.max(0, n * 1.6));
       if (def.id === 'garden' && fbm3(x * 0.0009, 3, z * 0.0009, 2, 2) > 0.25 && far > 150) c.lerp(earth, 0.7);
@@ -233,11 +236,14 @@ export function buildTrackMesh(def: TrackDef, path: TrackPath): THREE.Group {
       for (let k = 0; k < count; k++) {
         const t = rnd();
         const c = path.pointAt(t), tg = path.tangentAt(t), w = path.widthAt(t) / 2;
-        if (c.y > 4) continue;
+        if (c.y > 4 && !def.embank) continue;
         const side = rnd() < 0.5 ? -1 : 1;
         const lat = onRoadOk ? (rnd() - 0.5) * 2 * (w - 20) : side * (w + near + Math.pow(rnd(), 1.6) * (far - near));
         p.set(c.x - tg.z * lat, 0, c.z + tg.x * lat);
-        if (!onRoadOk) { const pr = path.project({ x: p.x, y: 0, z: p.z }, t); if (pr.onRoad || Math.abs(pr.lateral) < pr.width / 2 + near - 5) continue; }
+        const pr = path.project({ x: p.x, y: c.y, z: p.z }, t);
+        if (!onRoadOk && (pr.onRoad || Math.abs(pr.lateral) < pr.width / 2 + near - 5)) continue;
+        if (def.embank && path.hasWall(pr.t)) continue;
+        p.y = pr.groundY;
         q.setFromAxisAngle(new THREE.Vector3(0, 1, 0), rnd() * 6.28);
         sc.setScalar(smin + rnd() * (smax - smin));
         m.compose(p, q, sc);

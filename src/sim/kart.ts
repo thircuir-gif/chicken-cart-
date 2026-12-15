@@ -28,6 +28,8 @@ export type KartOpts = { gripMul?: number; driftChargeMul?: number };
 
 export const KART_RADIUS = 18;
 const GRAVITY = 980;
+/** Cap on the vertical speed a grounded kart takes from the road (steps and seams are not ramps). */
+const MAX_RIDE_VY = 350;
 const SURFACE_TOP: Record<Surface, number> = { road: 1, straw: 0.9, water: 0.8, mud: 0.7, grass: 0.45 };
 const SURFACE_GRIP: Record<Surface, number> = { road: 10, straw: 8, water: 5, mud: 3.3, grass: 6 };
 
@@ -142,10 +144,11 @@ export function stepKart(k: KartState, input: PlayerInput, stats: Stats, surface
   k.boostTimer = Math.max(0, k.boostTimer - dt);
 }
 
-/** Gravity and ground contact. Returns true on the frame it lands. */
+/** Gravity and ground contact. Returns true on the frame it lands.
+ * On the ground the kart rides the road's vertical speed; where the road falls away faster than
+ * gravity can pull the kart down (a crest), it leaves the ground carrying that speed. */
 export function stepVertical(k: KartState, groundY: number, dt: number): boolean {
-  if (k.airborne || k.pos.y > groundY + 2) {
-    k.airborne = true;
+  if (k.airborne) {
     k.vy -= GRAVITY * dt;
     k.pos.y += k.vy * dt;
     if (k.pos.y <= groundY) {
@@ -154,8 +157,16 @@ export function stepVertical(k: KartState, groundY: number, dt: number): boolean
     }
     return false;
   }
+  // ballistic next height vs the road: below it by more than a hair means the road dropped away
+  const ballistic = k.pos.y + k.vy * dt - GRAVITY * dt * dt;
+  if (groundY < ballistic - 0.5) {
+    k.airborne = true;
+    k.vy -= GRAVITY * dt;
+    k.pos.y += k.vy * dt;
+    return false;
+  }
+  k.vy = Math.max(-MAX_RIDE_VY, Math.min(MAX_RIDE_VY, (groundY - k.pos.y) / dt));
   k.pos.y = groundY;
-  k.vy = 0;
   return false;
 }
 

@@ -82,7 +82,10 @@ export class TrackBuilder {
 /** A prop placed beside/on the track at progress t and lateral offset, facing along the track. */
 export function propAt(path: TrackPath, t: number, lateral: number, kind: PropKind, extra: Partial<PropPlacement> = {}): PropPlacement {
   const c = path.pointAt(t), tg = path.tangentAt(t);
-  return { kind, x: c.x - tg.z * lateral, z: c.z + tg.x * lateral, y: c.y, rot: Math.atan2(tg.x, tg.z), ...extra };
+  const x = c.x - tg.z * lateral, z = c.z + tg.x * lateral;
+  // stand on whatever is there: the road, a bank or the field
+  const y = path.project({ x, y: c.y, z }, t).groundY;
+  return { kind, x, z, y, rot: Math.atan2(tg.x, tg.z), ...extra };
 }
 
 /** Deterministic scatter of decoration along a stretch, beyond the road edge on both sides. */

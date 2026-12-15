@@ -1,5 +1,5 @@
 import { describe, it, expect } from 'vitest';
-import { newKart, stepKart, applyBoost, spinOut, collideKarts, topSpeedFor, massFor } from '../src/sim/kart';
+import { newKart, stepKart, stepVertical, applyBoost, spinOut, collideKarts, topSpeedFor, massFor } from '../src/sim/kart';
 import { NO_INPUT, type PlayerInput } from '../src/core/input';
 import type { Stats } from '../src/data/chickens';
 
@@ -135,5 +135,31 @@ describe('kart weight', () => {
     collideKarts(a, 5, b, 1);
     const dva = Math.abs(a.vel.z - 300), dvb = Math.abs(b.vel.z + 300);
     expect(dvb).toBeGreaterThan(dva * 3);
+  });
+});
+
+describe('crests', () => {
+  const drive = (ground: (z: number) => number) => {
+    const k = newKart({ x: 0, y: 0, z: -500 }, 0);
+    k.speed = 900; k.vel = { x: 0, y: 0, z: 900 };
+    let air = 0, peak = 0;
+    for (let i = 0; i < 180; i++) {
+      stepKart(k, go, { ...base, speed: 5 }, 'road', DT);
+      const g = ground(k.pos.z);
+      stepVertical(k, g, DT);
+      if (k.airborne) air += DT;
+      peak = Math.max(peak, k.pos.y - ground(k.pos.z));
+    }
+    return { air, peak };
+  };
+  it('cresting a climb at speed carries the kart up off the road', () => {
+    // 25% climb for 600 cm, then flat
+    const lip = (z: number) => z < 0 ? 0 : Math.min(z, 600) * 0.25;
+    expect(drive(lip).peak).toBeGreaterThan(8);
+  });
+  it('a steady steep downhill does not make the kart flicker into the air', () => {
+    // smooth entry (parabola over 400 cm), then a constant 25% descent
+    const down = (z: number) => z < 0 ? 0 : z < 400 ? -(z * z) / 3200 : -50 - (z - 400) * 0.25;
+    expect(drive(down).air).toBeLessThan(0.25);
   });
 });

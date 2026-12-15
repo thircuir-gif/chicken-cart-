@@ -3,6 +3,7 @@ import { inRange } from './trackDef';
 
 const SAMPLE = 50; // cm between samples
 const SHOULDER = 40; // ground keeps road height this far past the edge
+const EMBANK = 1100; // on hilly tracks the bank reaches the field over this distance
 
 export type Projection = { t: number; lateral: number; onRoad: boolean; surface: Surface; groundY: number; width: number; shortcut: boolean };
 
@@ -163,8 +164,16 @@ export class TrackPath {
         }
       }
     }
-    const groundY = Math.abs(bestLat) <= half + SHOULDER ? bestY : 0;
+    const groundY = this.bankY(Math.abs(bestLat) - half, bestY, bestT);
     return { t: bestT, lateral: bestLat, onRoad: false, surface: 'grass', groundY, width: bestW, shortcut: false };
+  }
+
+  /** Ground height beside the road: road height on the shoulder, then (hilly tracks) a bank down to the field. */
+  private bankY(excess: number, roadY: number, t: number): number {
+    if (excess <= SHOULDER) return roadY;
+    if (!this.def.embank || this.hasWall(t)) return 0;
+    const u = Math.min(1, (excess - SHOULDER) / EMBANK);
+    return roadY * 0.5 * (1 + Math.cos(Math.PI * u));
   }
 
   /** Six grid slots, two per row, behind the start line, facing forward. */

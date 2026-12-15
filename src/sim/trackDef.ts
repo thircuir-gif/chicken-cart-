@@ -36,6 +36,8 @@ export type TrackDef = {
   seedBoxRows: number[];
   sky: number;
   ground: number;
+  /** Hilly track: the field slopes up to meet a raised road (except where it has railings). */
+  embank?: boolean;
 };
 
 export function inRange(t: number, from: number, to: number): boolean {
