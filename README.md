@@ -34,6 +34,13 @@ Camera views: chase (default), far, high, and chicken eyes (first person). Each 
    the tractor at the farm lane (it honks first), fly over the hills, and down the field lane where the muck
    spreader leaves a new patch of mud every lap and the sheepdog runs alongside. A rain shower passes on lap 2
    (the road gets slippery, except on Easy).
+
+   | Inside the barn | Up to the hayloft | Out of the loft door |
+   |---|---|---|
+   | ![](docs/screens/barnyard-inside.png) | ![](docs/screens/barnyard-ramp.png) | ![](docs/screens/barnyard-jump.png) |
+   | **The tractor crossing** | **The pig** | **The rain shower** |
+   | ![](docs/screens/barnyard-tractor.png) | ![](docs/screens/barnyard-pig.png) | ![](docs/screens/barnyard-rain.png) |
+
 3. **Coop & Silo Circuit** — through the hen house, up the silo and down into the corn.
 
 ## Graphics quality
