@@ -192,7 +192,11 @@ export function buildTrackMesh(def: TrackDef, path: TrackPath): THREE.Group {
       const far = Math.abs(pr.lateral) - pr.width / 2;
       if (far > 900) pos.setY(i, -1 + Math.max(0, fbm3(x * 0.0006, 0, z * 0.0006, 9, 3)) * Math.min(1, (far - 900) / 3000) * 900);
       // hilly tracks: the field rises to meet the road (a touch below it so the road sits on top)
-      if (def.embank && pr.groundY > 0) pos.setY(i, Math.max(pos.getY(i), pr.groundY - (pr.onRoad ? 7 : 2)));
+      if (def.embank) {
+        if (pr.onRoad) pos.setY(i, pr.groundY - 7); // also where the road dips a touch below zero
+        else if (pr.groundY > 0) pos.setY(i, Math.max(pos.getY(i), pr.groundY - 2));
+        else pos.setY(i, Math.min(pos.getY(i), pr.groundY - 2));
+      }
       const n = fbm3(x * 0.0012, 1, z * 0.0012, 4, 3);
       const c = gc.clone().lerp(dark, Math.max(0, n * 1.6));
       if (def.id === 'garden' && fbm3(x * 0.0009, 3, z * 0.0009, 2, 2) > 0.25 && far > 150) c.lerp(earth, 0.7);
