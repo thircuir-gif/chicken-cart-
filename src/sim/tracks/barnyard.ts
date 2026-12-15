@@ -98,6 +98,7 @@ export function buildBarnyard(): TrackDef {
   P.push(...lineProps(path, field, fieldEnd, 700, ['hayBale', 'strawPile', 'rock'], { minOff: 220, maxOff: 900, seed: 23 }));
   P.push(...lineProps(path, landing, field, 500, ['fencePost'], { minOff: 380, maxOff: 420, scale: [1, 1], seed: 25 }));
   P.push(...lineProps(path, 0, 0.999, 2500, ['tree'], { minOff: 2600, maxOff: 4200, scale: [1.5, 2.3], seed: 24 }));
+  def.farm = { tractor: { t: crossing, period: 14 }, pig: { t: off(pen, -900), period: 11 }, spreader: { from: off(field, 300), to: off(fieldEnd, -300) }, rain: { lap: 2, duration: 25 } };
   void rampStart; void LOFT_Y;
   return def;
 }

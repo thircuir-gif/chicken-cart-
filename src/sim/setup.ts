@@ -3,12 +3,13 @@ import type { Difficulty } from './difficulty';
 import { createRng } from '../core/rng';
 import { AiDriver } from './ai';
 import { Entities } from './entities';
+import { Farm } from './farm';
 import { Items, attachItems, rollItem } from './items';
 import { Race } from './race';
 import type { TrackDef } from './trackDef';
 import { TrackPath } from './trackPath';
 
-export type RaceSim = { race: Race; path: TrackPath; def: TrackDef; entities: Entities; items: Items; ai: Map<number, AiDriver> };
+export type RaceSim = { race: Race; path: TrackPath; def: TrackDef; entities: Entities; farm: Farm | null; items: Items; ai: Map<number, AiDriver> };
 
 const pathCache = new Map<TrackDef, TrackPath>();
 export function pathFor(def: TrackDef): TrackPath {
@@ -26,6 +27,8 @@ export function createRaceSim(def: TrackDef, chickens: ChickenId[], humans: (0 |
   const race = new Race(path, def, chickens, humans, seed, diffs);
   const entities = new Entities(def, path, createRng(seed * 31 + 1), rollItem);
   race.systems.push(entities);
+  const farm = def.farm ? new Farm(def, path, createRng(seed * 53 + 7)) : null;
+  if (farm) race.systems.push(farm);
   const items = attachItems(race);
   race.autoDrive = autoHumans;
   const ai = new Map<number, AiDriver>();
@@ -40,5 +43,5 @@ export function createRaceSim(def: TrackDef, chickens: ChickenId[], humans: (0 |
   }
   // finished humans are driven home by the computer
   for (const r of race.racers) if (!race.drivers.has(r.id)) race.drivers.set(r.id, ai.get(r.id)!);
-  return { race, path, def, entities, items, ai };
+  return { race, path, def, entities, farm, items, ai };
 }

@@ -4,7 +4,7 @@ import { chickenById, type ChickenId, type Stats } from '../data/chickens';
 import { cancelDrift, collideCircle, collideKarts, launch, newKart, stepKart, stepVertical, KART_RADIUS, type KartState } from './kart';
 import { DIFF, type Difficulty } from './difficulty';
 import type { ItemKind } from './items';
-import type { TrackDef } from './trackDef';
+import type { Surface, TrackDef } from './trackDef';
 import type { Projection, TrackPath } from './trackPath';
 
 export const LAPS = 3;
@@ -15,7 +15,8 @@ const DONE_DELAY = 4;
 const ASSIST_TUNE = { from: 0.3, gain: 6 };
 
 export type RaceEventType = 'count' | 'go' | 'lap' | 'finalLap' | 'finish' | 'respawn' | 'boost' | 'hit' | 'eggCrack'
-  | 'henChase' | 'henPeck' | 'itemGot' | 'itemUse' | 'worm' | 'bump' | 'wall' | 'jump' | 'land' | 'slip' | 'beeHit';
+  | 'henChase' | 'henPeck' | 'itemGot' | 'itemUse' | 'worm' | 'bump' | 'wall' | 'jump' | 'land' | 'slip' | 'beeHit'
+  | 'honk' | 'oink' | 'farmHit' | 'splash' | 'rainStart' | 'rainEnd';
 export type RaceEvent = { type: RaceEventType; racer: number; data?: unknown };
 
 export type Racer = {
@@ -47,6 +48,10 @@ export class Race {
   autoDrive = false;
   /** How hard the computer chickens race: the harder of the human players' settings. */
   aiLevel: Difficulty = 'easy';
+  /** Surface patches dropped on the road (the muck spreader's mud). */
+  patches: { x: number; z: number; r: number; surface: Surface }[] = [];
+  /** Road grip multiplier from the weather (1 = dry). */
+  weatherGrip = 1;
   private allHumansDoneAt = -1;
   private lastCount = 4;
 
@@ -71,6 +76,11 @@ export class Race {
 
   emit(type: RaceEventType, racer: number, data?: unknown): void {
     this.events.push({ type, racer, data });
+  }
+
+  /** Weather grip for a racer: Easy players are spared the slippery road. */
+  gripFor(r: Racer): number {
+    return r.human !== null && r.difficulty === 'easy' && !this.autoDrive ? 1 : this.weatherGrip;
   }
 
   humans(): Racer[] { return this.racers.filter((r) => r.human !== null); }
@@ -118,11 +128,13 @@ export class Race {
     if (input.item && this.onUseItem && !r.finished) this.onUseItem(this, r);
 
     const pr0 = this.path.project(k.pos, r.t);
-    const surface = pr0.onRoad ? pr0.surface : 'grass';
+    let surface: Surface = pr0.onRoad ? pr0.surface : 'grass';
+    if (pr0.onRoad) for (const p of this.patches) if ((k.pos.x - p.x) ** 2 + (k.pos.z - p.z) ** 2 < p.r * p.r) surface = p.surface;
     r.surface = surface;
     const diff = r.difficulty && r.human !== null && !this.autoDrive ? DIFF[r.difficulty] : null;
     if (diff && diff.assist > 0 && !pr0.shortcut) input = this.assist(r, input, pr0, diff.assist);
-    stepKart(k, input, r.stats, surface, dt, diff ? { gripMul: diff.gripMul, driftChargeMul: diff.driftChargeMul } : {});
+    const grip = (diff?.gripMul ?? 1) * this.gripFor(r);
+    stepKart(k, input, r.stats, surface, dt, { gripMul: grip, driftChargeMul: diff?.driftChargeMul ?? 1 });
 
     // props
     for (const p of this.def.props) {

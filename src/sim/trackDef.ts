@@ -16,6 +16,14 @@ export type PropKind =
 export type PropPlacement = { kind: PropKind; x: number; z: number; y?: number; rot?: number; scale?: number; solidRadius?: number };
 export type Spawn = { t: number; lateral: number };
 
+/** Life around the race (barnyard): a tractor crossing, a wandering pig, the muck spreader's mud, a shower. */
+export type FarmDef = {
+  tractor?: { t: number; period: number };
+  pig?: { t: number; period: number };
+  spreader?: { from: number; to: number };
+  rain?: { lap: number; duration: number };
+};
+
 export type TrackId = 'garden' | 'barnyard' | 'coop';
 
 export type TrackDef = {
@@ -41,6 +49,7 @@ export type TrackDef = {
   embank?: boolean;
   /** Named places along the lap (progress 0..1) for scenery and farm events. */
   marks?: Record<string, number>;
+  farm?: FarmDef;
 };
 
 export function inRange(t: number, from: number, to: number): boolean {
