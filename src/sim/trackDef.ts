@@ -10,7 +10,8 @@ export type PropKind =
   | 'cabbage' | 'tomatoPlant' | 'carrot' | 'lettuce' | 'pumpkin' | 'sunflower'
   | 'hose' | 'wateringCan' | 'flowerpot' | 'fencePost' | 'fence' | 'boot' | 'bucket' | 'rock'
   | 'tyre' | 'tractor' | 'hayBale' | 'trough' | 'barn' | 'gate' | 'padlock' | 'pigpenFence' | 'mudPuddle'
-  | 'nestBox' | 'coop' | 'silo' | 'cornStalk' | 'seedSack' | 'strawPile' | 'banner' | 'pitchfork' | 'shovel' | 'tree';
+  | 'nestBox' | 'coop' | 'silo' | 'cornStalk' | 'seedSack' | 'strawPile' | 'banner' | 'pitchfork' | 'shovel' | 'tree'
+  | 'bigBarn' | 'hayPile' | 'farmhouse' | 'kennel' | 'scarecrow';
 
 export type PropPlacement = { kind: PropKind; x: number; z: number; y?: number; rot?: number; scale?: number; solidRadius?: number };
 export type Spawn = { t: number; lateral: number };
@@ -38,6 +39,8 @@ export type TrackDef = {
   ground: number;
   /** Hilly track: the field slopes up to meet a raised road (except where it has railings). */
   embank?: boolean;
+  /** Named places along the lap (progress 0..1) for scenery and farm events. */
+  marks?: Record<string, number>;
 };
 
 export function inRange(t: number, from: number, to: number): boolean {

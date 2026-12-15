@@ -4,8 +4,8 @@ import { TRACKS } from '../src/sim/tracks';
 import type { ChickenId } from '../src/data/chickens';
 import type { Difficulty } from '../src/sim/difficulty';
 
-/** Winner times (s) before the weight physics, seed 7; races must stay within ±15%. */
-export const BASELINE: Record<string, number> = { garden: 79.8, barnyard: 112.0, coop: 115.7 };
+/** Winner times (s), seed 7 (barnyard re-measured after the 2026-12-15 rework); races must stay within ±15%. */
+export const BASELINE: Record<string, number> = { garden: 79.8, barnyard: 155.7, coop: 115.7 };
 const BASELINE_EGGS: Record<string, number> = { garden: 0, barnyard: 0, coop: 6 };
 const SIX: ChickenId[] = ['henrietta', 'rooster', 'fluffy', 'speckles', 'fred', 'duchess'];
 

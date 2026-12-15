@@ -15,7 +15,7 @@ describe('tracks', () => {
         const a = path.pointAt(0), b = path.pointAt(0.9999);
         expect(Math.hypot(a.x - b.x, a.z - b.z)).toBeLessThan(10);
         expect(path.length).toBeGreaterThan(18000);
-        expect(path.length).toBeLessThan(32000);
+        expect(path.length).toBeLessThan(def.id === 'barnyard' ? 45000 : 32000);
       });
       it('start grid on road', () => {
         for (let i = 0; i < 6; i++) expect(path.project(path.startGrid(i).pos).onRoad).toBe(true);
@@ -79,5 +79,42 @@ describe('tracks', () => {
     expect(coop.walls.length).toBeGreaterThan(0);
     expect(Math.max(...coop.points.map((p) => p.y))).toBeGreaterThanOrEqual(350);
     expect(coop.eggClutches.reduce((a, c) => a + c.count, 0)).toBeGreaterThan(barn.eggClutches.reduce((a, c) => a + c.count, 0));
+  });
+
+  describe('barnyard rework', () => {
+    const def = TRACKS[1];
+    const path = new TrackPath(def);
+    const m = def.marks!;
+    it('is about a third longer than the old flat lap (31 300 cm)', () => {
+      expect(path.length).toBeGreaterThan(31300 * 1.25);
+    });
+    it('climbs to the hayloft inside the barn, with railings from the ramp to the loft door', () => {
+      expect(path.pointAt((m.loftLane + 0.003) % 1).y).toBeGreaterThan(290);
+      for (const t of [m.rampStart, (m.rampStart + m.rampTop) / 2, m.loftLane, (m.loftLane + m.loftDoor) / 2]) expect(path.hasWall(t), `wall at ${t}`).toBe(true);
+      expect(def.jumps.some((j) => Math.abs(j.t - m.loftDoor) < 0.01)).toBe(true);
+    });
+    it('a kart on the ground lane stays on the ground lane (and loft on the loft)', () => {
+      for (const [a, b] of [[m.barnIn, m.rampStart], [m.loftLane, m.loftDoor]]) {
+        for (let u = 0.1; u < 1; u += 0.2) {
+          const t = a + (b - a) * u, c = path.pointAt(t);
+          const pr = path.project({ x: c.x, y: c.y, z: c.z }, t);
+          expect(Math.abs(pr.t - t)).toBeLessThan(0.002);
+          // without a hint too
+          expect(Math.abs(path.project({ x: c.x, y: c.y, z: c.z }).t - t)).toBeLessThan(0.002);
+        }
+      }
+    });
+    it('has hills and a big jump outside the barn', () => {
+      expect(def.embank).toBe(true);
+      let hills = 0;
+      for (let i = 0; i < 400; i++) { const t = i / 400; if (path.pointAt(t).y > 100 && !path.hasWall(t)) hills++; }
+      expect(hills).toBeGreaterThan(15);
+      expect(def.jumps.some((j) => Math.abs(j.t - m.jump) < 0.01)).toBe(true);
+    });
+    it('the old flat-track bits are still here: pig pen shortcut, eggs, critters', () => {
+      expect(def.shortcuts[0].surface).toBe('mud');
+      expect(def.beetlePaths.length).toBeGreaterThanOrEqual(3);
+      expect(def.grasshoppers.length).toBeGreaterThanOrEqual(3);
+    });
   });
 });
