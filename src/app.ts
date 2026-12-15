@@ -24,7 +24,9 @@ export type Screen = 'title' | 'players' | 'mode' | 'track' | 'select' | 'race' 
 type RaceRun = { sim: RaceSim; view: RaceView; hud: Hud; input: Input; loop: Loop; canvas: HTMLCanvasElement; doneAt: number; humans: number[]; pad: TouchPad | null };
 
 /** Race events that buzz the phone of the player they happen to. */
-const BUZZ = new Set(['bump', 'hit', 'beeHit', 'henPeck', 'eggCrack']);
+const BUZZ = new Set(['bump', 'hit', 'beeHit', 'henPeck', 'eggCrack', 'farmHit']);
+/** Farm noises are heard when a player is close enough to the animal or machine making them (cm). */
+const EARSHOT = 2600;
 
 const TRACK_KEYS: [StringKey, StringKey][] = [['trackGarden', 'trackGardenDesc'], ['trackBarnyard', 'trackBarnyardDesc'], ['trackCoop', 'trackCoopDesc']];
 
@@ -74,8 +76,10 @@ export class App {
   }
 
   /** Turn race events into sound: only what matters to the players is heard. */
-  private eventSounds(events: RaceEvent[], humans: number[]): void {
+  private eventSounds(events: RaceEvent[], humans: number[], sim?: RaceSim): void {
     const mine = (e: RaceEvent) => humans.includes(e.racer);
+    const heard = (p: { x: number; z: number } | undefined) => !!p && !!sim && humans.some((id) => { const k = sim.race.racers[id].kart.pos; return Math.hypot(k.x - p.x, k.z - p.z) < EARSHOT; });
+    const farmSound: Partial<Record<RaceEvent['type'], SfxName>> = { oink: 'oink', bark: 'bark', caw: 'caw', moo: 'moo' };
     const map: Partial<Record<RaceEvent['type'], SfxName>> = {
       boost: 'cluck', hit: 'squawk', beeHit: 'squawk', henPeck: 'squawk', eggCrack: 'eggCrack', henChase: 'henScreech',
       itemGot: 'pickup', worm: 'worm', jump: 'boing', slip: 'splat', bump: 'boing', finalLap: 'cowbell', finish: 'go',
@@ -85,6 +89,11 @@ export class App {
       if (e.type === 'count') { audio.playSfx('countBeep'); continue; }
       if (e.type === 'go') { audio.playSfx('go'); continue; }
       if (e.type === 'itemUse' && mine(e)) { const k = e.data as string; audio.playSfx(k === 'bee' ? 'buzz' : k === 'muck' ? 'splat' : 'cluck'); continue; }
+      if (e.type === 'honk') { if (heard(sim?.farm?.tractor.pos)) audio.playSfx('honk'); continue; }
+      const fs = farmSound[e.type];
+      if (fs) { if (heard(sim?.race.racers[e.racer]?.kart.pos)) audio.playSfx(fs); continue; }
+      if (e.type === 'farmHit' && mine(e)) { audio.playSfx('thunk'); if (e.data === 'pig') audio.playSfx('oink'); continue; }
+      if (e.type === 'splash' && mine(e)) { audio.playSfx('splat'); continue; }
       if (e.type === 'finalLap' && mine(e)) audio.music.tempoMul = 1.1;
       const n = map[e.type];
       if (n && mine(e) && played++ < 3) audio.playSfx(n);
@@ -298,8 +307,9 @@ export class App {
       view.render(loop.paused ? 0 : Math.min(0.1, (now - last) / 1000));
       hud.update();
       last = now;
-      this.eventSounds(sim.race.events, humanIds);
+      this.eventSounds(sim.race.events, humanIds, sim);
       if (!loop.paused) for (const id of humanIds) audio.engine(id, sim.race.racers[id].kart.speed);
+      if (sim.farm) audio.rain(loop.paused ? 0 : sim.farm.raining);
       sim.race.events.length = 0;
       if (sim.race.phase === 'done' && this.run) {
         if (this.run.doneAt < 0) this.run.doneAt = now;
@@ -364,6 +374,7 @@ export class App {
     if (!this.run) return;
     this.run.loop.stop();
     audio.stopEngines();
+    audio.stopRain();
     this.run.input.dispose();
     this.run.pad?.dispose();
     this.run.hud.dispose();

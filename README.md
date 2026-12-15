@@ -26,6 +26,16 @@ Camera views: chase (default), far, high, and chicken eyes (first person). Each 
 
 **Easy / Hard** is chosen per player on the chicken-select screen. Easy gently steers you back towards the road, slides less, charges drift boosts faster and makes eggs a little harder to crack; computer chickens race at the level of the hardest human.
 
+## The tracks
+
+1. **Vegetable Garden Grand Prix** — through the vegetable patch, over the hose jump.
+2. **Barnyard Run** — late afternoon on the farm. Drive into the barn past the cow and the goat, up the plank
+   ramp to the hayloft and jump out of the loft door onto the hay pile; round the pig pen (mind the pig), wait for
+   the tractor at the farm lane (it honks first), fly over the hills, and down the field lane where the muck
+   spreader leaves a new patch of mud every lap and the sheepdog runs alongside. A rain shower passes on lap 2
+   (the road gets slippery, except on Easy).
+3. **Coop & Silo Circuit** — through the hen house, up the silo and down into the corn.
+
 ## Graphics quality
 
 The pause menu has a **Graphics** choice: High (soft film lighting, depth of

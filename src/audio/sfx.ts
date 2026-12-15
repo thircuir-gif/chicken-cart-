@@ -1,6 +1,7 @@
 import type { Audio } from './audio';
 
-export type SfxName = 'cluck' | 'squawk' | 'eggCrack' | 'henScreech' | 'buzz' | 'boing' | 'splat' | 'cowbell' | 'countBeep' | 'go' | 'pickup' | 'worm';
+export type SfxName = 'cluck' | 'squawk' | 'eggCrack' | 'henScreech' | 'buzz' | 'boing' | 'splat' | 'cowbell' | 'countBeep' | 'go' | 'pickup' | 'worm'
+  | 'honk' | 'oink' | 'moo' | 'bark' | 'caw' | 'thunk';
 type Play = (c: AudioContext, out: AudioNode, a: Audio) => void;
 
 /** One enveloped oscillator with an optional pitch path [time, freq][]. */
@@ -72,4 +73,16 @@ export const SFX: Record<SfxName, Play> = {
   go: (c, o, a) => { tone(c, o, 'triangle', [[0, 990], [0.4, 990]], 0.28, 0.45); SFX.cluck(c, o, a); },
   pickup: (c, o) => { [523, 659, 784, 1047].forEach((f, i) => tone(c, o, 'triangle', [[0, f], [0.1, f]], 0.18, 0.12, { at: i * 0.055 })); },
   worm: (c, o) => tone(c, o, 'sine', [[0, 380], [0.14, 980]], 0.25, 0.18),
+  // old tractor horn: two flat honks
+  honk: (c, o) => { for (const at of [0, 0.32]) for (const f of [330, 415]) tone(c, o, 'sawtooth', [[0, f], [0.24, f * 0.97]], 0.09, 0.26, { at, filter: ['lowpass', 1500, 2] }); },
+  // snorty pig: noisy grunts with a pitch drop
+  oink: (c, o, a) => { for (const at of [0, 0.18]) { tone(c, o, 'sawtooth', [[0, 260], [0.12, 160]], 0.12, 0.14, { at, filter: ['bandpass', 700, 3], vib: [40, 30] }); noise(c, o, a, 'bandpass', 900, 500, 0.12, 0.12, at, 4); } },
+  // long low moo
+  moo: (c, o) => tone(c, o, 'sawtooth', [[0, 150], [0.25, 170], [1.1, 115]], 0.14, 1.2, { filter: ['lowpass', 600, 5], vib: [5, 4] }),
+  // two quick woofs
+  bark: (c, o, a) => { for (const at of [0, 0.2]) { tone(c, o, 'square', [[0, 420], [0.09, 240]], 0.12, 0.11, { at, filter: ['bandpass', 900, 2] }); noise(c, o, a, 'bandpass', 1500, 600, 0.1, 0.08, at, 2); } },
+  // crows: raspy caws
+  caw: (c, o, a) => { for (const at of [0, 0.3, 0.55]) { tone(c, o, 'sawtooth', [[0, 820], [0.18, 600]], 0.06, 0.2, { at, filter: ['bandpass', 1200, 3], vib: [70, 60] }); noise(c, o, a, 'bandpass', 1600, 1000, 0.05, 0.18, at, 3); } },
+  // bumping into something big and soft (tractor tyre, pig)
+  thunk: (c, o, a) => { tone(c, o, 'sine', [[0, 120], [0.18, 55]], 0.35, 0.22); noise(c, o, a, 'lowpass', 600, 150, 0.2, 0.15); },
 };

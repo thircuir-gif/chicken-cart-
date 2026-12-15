@@ -64,4 +64,15 @@ describe('Audio', () => {
     a.unlock();
     expect(() => { a.playSfx('cluck'); a.music.play('menu'); a.engine(0, 100); }).not.toThrow();
   });
+
+  it('farm sounds play once unlocked, and the rain loop fades in and out', () => {
+    const ctx = fakeCtx();
+    const a = new Audio(() => ctx as unknown as AudioContext);
+    a.unlock();
+    for (const n of ['honk', 'oink', 'moo', 'bark', 'caw', 'thunk'] as const) expect(() => a.playSfx(n)).not.toThrow();
+    expect(() => { a.rain(1); a.rain(0.5); a.rain(0); a.stopRain(); }).not.toThrow();
+    expect(a.rainLevel).toBe(0);
+    a.rain(0.8);
+    expect(a.rainLevel).toBeCloseTo(0.8);
+  });
 });

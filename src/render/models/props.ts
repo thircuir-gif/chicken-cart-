@@ -4,6 +4,8 @@ import { capsule, cone, cyl, lathe, merge, part as basePart, rbox, sphere, torus
 import { seeded } from '../noise';
 import type { Fam } from '../materials';
 import type { Xf } from '../geo';
+import { BARN_DEPTH, BARN_HALF_W } from '../../sim/tracks/barnyard';
+import { BARN_FLAT, BARN_RAMP, LANE_GAP, LOFT_Y } from '../../sim/tracks/barnyardLayout';
 
 const WOOD = 0x9c6b3f, WOOD_D = 0x7a5230, GREEN = 0x5aa83a, LEAF = 0x6dbb45, RED = 0xc8352b, STRAW = 0xe6c35c;
 
@@ -173,6 +175,66 @@ function build(kind: PropKind): THREE.BufferGeometry {
       P.push(part(sphere(30, 16, 12), 0x888888, { p: [0, 870, 780] }));
       break;
     }
+    case 'bigBarn': return bigBarn();
+    case 'hayPile': {
+      // loose hay heaped either side of the slope down from the loft door (road runs along z, dropping ~0.25/cm)
+      for (let i = 0; i < 46; i++) {
+        const z = (rnd() - 0.5) * 1300, side = rnd() < 0.5 ? -1 : 1, x = side * (150 + rnd() * 330);
+        const r = 70 + rnd() * 90;
+        P.push(part(sphere(r, 12, 8), [STRAW, 0xd9b24c, 0xf0d27a][i % 3], { p: [x, -z * 0.25 - r * 0.35, z], s: [1.3, 0.6, 1.1], r: [0, rnd() * 3, 0] }, 12));
+      }
+      for (let i = 0; i < 70; i++) P.push(part(capsule(1.6, 30 + rnd() * 30, 6), rnd() < 0.5 ? 0xf0d27a : 0xd9b24c, { p: [(rnd() - 0.5) * 900, 10 + rnd() * 30, (rnd() - 0.5) * 1300], r: [rnd() * 3, rnd() * 3, rnd() * 3] }));
+      break;
+    }
+    case 'farmhouse': {
+      // whitewashed cottage, red tile roof, chimney, flower boxes, a porch; front faces -x (towards the road)
+      const W = 900, D = 1100, H = 560;
+      P.push(part(rbox(W, H, D, 30, 2), 0xf3ead8, { p: [0, H / 2, 0], f: 'clay' }, 6));
+      P.push(part(rbox(W + 30, 60, D + 30, 20, 2), 0xb8ab94, { p: [0, 30, 0], f: 'stone' }, 4));
+      for (const sx of [-1, 1]) {
+        P.push(part(rbox(W / 2 + 160, 26, D + 160, 10, 2), 0xb44a32, { p: [sx * (W / 4 + 20), H + 190, 0], r: [0, 0, sx * -0.72], f: 'clay' }, 3));
+        for (let k = 0; k < 6; k++) P.push(part(rbox(10, 14, D + 170, 4, 1), 0x9a3a26, { p: [sx * (60 + k * 75), H + 360 - k * 66, 0], r: [0, 0, sx * -0.72], f: 'clay' }));
+      }
+      for (const sz of [-1, 1]) P.push(part(cyl(0.01, W / 2 + 40, 420, 4, false), 0xf3ead8, { p: [0, H + 200, sz * (D / 2 - 6)], r: [0, Math.PI / 4, 0], s: [1, 1, 0.03] }));
+      P.push(part(rbox(120, 360, 120, 16, 2), 0xa0402c, { p: [220, H + 280, 250], f: 'clay' }, 3));
+      P.push(part(rbox(140, 30, 140, 10, 1), 0x8c2620, { p: [220, H + 470, 250] }));
+      // windows and door on the road side (-x)
+      for (const z of [-330, 330]) {
+        P.push(part(rbox(12, 150, 170, 6, 1), 0x8fd0f0, { p: [-W / 2 - 4, 330, z], f: 'glass' }));
+        P.push(part(rbox(18, 20, 200, 6, 1), 0x3f9b5a, { p: [-W / 2 - 8, 418, z] }));
+        P.push(part(rbox(40, 40, 190, 10, 1), 0x9c6b3f, { p: [-W / 2 - 24, 240, z] }));
+        for (let k = 0; k < 6; k++) P.push(part(sphere(16, 8, 6), [0xe8506a, 0xf2c21c, 0xf6f0e0][k % 3], { p: [-W / 2 - 30, 270, z - 75 + k * 30], f: 'veg' }));
+      }
+      P.push(part(rbox(14, 300, 150, 8, 1), 0x3f9b5a, { p: [-W / 2 - 6, 150, 0] }, 1));
+      P.push(part(sphere(8, 8, 6), 0xd4a84a, { p: [-W / 2 - 16, 150, 50] }));
+      P.push(part(rbox(260, 18, 360, 8, 1), 0x9c6b3f, { p: [-W / 2 - 130, 300, 0], r: [0, 0, 0.25] }, 1));
+      for (const z of [-160, 160]) P.push(part(cyl(9, 9, 300, 10), 0x9c6b3f, { p: [-W / 2 - 240, 150, z] }));
+      // washing line with a shirt and socks
+      P.push(part(cyl(2, 2, 900, 6), 0xf6f0e0, { p: [-W / 2 - 250, 300, -D / 2 - 450], r: [Math.PI / 2, 0, 0] }));
+      for (let k = 0; k < 3; k++) P.push(part(rbox(60 - k * 15, 80 - k * 20, 6, 4, 1), [0x6f8fd0, 0xd63a2a, 0xe3b22c][k], { p: [-W / 2 - 250, 250 - k * 5, -D / 2 - 250 - k * 180], f: 'burlap' }, 2));
+      for (const z of [-D / 2 - 900, -D / 2]) P.push(part(cyl(8, 8, 320, 8), 0x9c6b3f, { p: [-W / 2 - 250, 160, z] }));
+      break;
+    }
+    case 'kennel':
+      P.push(part(rbox(160, 120, 200, 14, 2), 0xc8352b, { p: [0, 60, 0] }, 3));
+      for (const sx of [-1, 1]) P.push(part(rbox(110, 14, 220, 6, 1), 0x5a3020, { p: [sx * 45, 150, 0], r: [0, 0, sx * -0.7] }, 2));
+      P.push(part(rbox(70, 80, 10, 30, 2), 0x2a1a10, { p: [0, 50, -101] }));
+      P.push(part(cyl(22, 18, 12, 16), 0x6f8591, { p: [50, 6, -160] }));
+      P.push(part(capsule(6, 20, 8), 0xf6f0e0, { p: [-40, 8, -150], r: [0, 0.4, Math.PI / 2], f: 'egg' }));
+      break;
+    case 'scarecrow':
+      P.push(part(cyl(9, 11, 420, 10), WOOD_D, { p: [0, 210, 0] }));
+      P.push(part(cyl(7, 7, 300, 10), WOOD_D, { p: [0, 300, 0], r: [0, 0, Math.PI / 2] }));
+      P.push(part(rbox(120, 150, 60, 20, 2), 0x6f5a8a, { p: [0, 260, 0], f: 'burlap' }, 6));
+      for (const sx of [-1, 1]) {
+        P.push(part(capsule(22, 100, 10), 0x6f5a8a, { p: [sx * 95, 300, 0], r: [0, 0, Math.PI / 2], f: 'burlap' }, 3));
+        for (let k = 0; k < 5; k++) P.push(part(capsule(2, 30, 4), STRAW, { p: [sx * (160 + rnd() * 10), 300 + (k - 2) * 6, (rnd() - 0.5) * 10], r: [0, 0, sx * (1.2 + (k - 2) * 0.2)] }));
+      }
+      P.push(part(sphere(50, 16, 12), 0xd6b98a, { p: [0, 380, 0], f: 'burlap' }, 4));
+      for (const sx of [-1, 1]) P.push(part(rbox(10, 10, 4, 2, 1), 0x222222, { p: [sx * 18, 390, -48] }));
+      P.push(part(cyl(80, 80, 6, 24), STRAW, { p: [0, 420, 0] }, 2));
+      P.push(part(cyl(40, 48, 50, 20), STRAW, { p: [0, 448, 0] }, 2));
+      break;
     case 'gate':
       for (const x of [-200, 200]) P.push(part(rbox(18, 170, 18, 4), WOOD, { p: [x, 85, 0] }, 1));
       for (let i = 0; i < 4; i++) P.push(part(rbox(400, 12, 6, 3), 0xb4b0a6, { p: [0, 30 + i * 35, 0] }, 1));
@@ -284,6 +346,92 @@ function build(kind: PropKind): THREE.BufferGeometry {
       P.push(part(sphere(260, 18, 14), 0x5aa83a, { p: [0, 1240, 0], s: [1, 0.7, 1], f: 'leaf' }, 30));
       break;
     }
+  }
+  return merge(P);
+}
+
+/**
+ * The walk-in barn (origin: middle of the floor; front gable at z = -D/2; +x = loft side).
+ * Ground lane at x = -LANE_GAP, loft lane at +LANE_GAP. Doors are holes in the board walls.
+ */
+function bigBarn(): THREE.BufferGeometry {
+  const P: THREE.BufferGeometry[] = [];
+  const D = BARN_DEPTH, HW = BARN_HALF_W, H = 900, KNEE = H + 360, RIDGE = H + 560, KX = HW * 0.58;
+  const RED = 0xb8322a, RED_D = 0xa02a22, TRIM = 0xf6f0e0, BEAM = 0x7a5230, PLANK = 0xc89b62;
+  const p = (g: THREE.BufferGeometry, c: number, xf: Xf = {}, lump = 0) => { P.push(part(g, c, xf, lump)); };
+  const roofY = (x: number) => { const a = Math.abs(x); return a > KX ? H + ((HW - a) / (HW - KX)) * (KNEE - H) : KNEE + ((KX - a) / KX) * (RIDGE - KNEE); };
+  type Hole = { x0: number; x1: number; y0: number; y1: number };
+  // a gable end of vertical boards, with holes cut out (doors)
+  const gable = (z: number, holes: Hole[]) => {
+    for (let x = -HW + 30; x < HW; x += 60) {
+      const top = roofY(x);
+      let spans: [number, number][] = [[0, top]];
+      for (const h of holes) if (x > h.x0 - 30 && x < h.x1 + 30) spans = spans.flatMap(([a, b]) => [[a, Math.min(b, h.y0)], [Math.max(a, h.y1), b]] as [number, number][]).filter(([a, b]) => b - a > 8);
+      for (const [a, b] of spans) p(rbox(58, b - a, 16, 3, 1), (x / 60) % 2 ? RED : RED_D, { p: [x, (a + b) / 2, z] });
+    }
+    for (const h of holes) {
+      p(rbox(h.x1 - h.x0 + 40, 22, 24, 6, 1), TRIM, { p: [(h.x0 + h.x1) / 2, h.y1 + 11, z] });
+      for (const x of [h.x0 - 10, h.x1 + 10]) p(rbox(20, h.y1 - h.y0, 24, 6, 1), TRIM, { p: [x, (h.y0 + h.y1) / 2, z] });
+    }
+  };
+  const groundDoor = { x0: -LANE_GAP - 210, x1: -LANE_GAP + 210, y0: 0, y1: 480 };
+  const loftDoor = { x0: LANE_GAP - 200, x1: LANE_GAP + 200, y0: LOFT_Y - 20, y1: LOFT_Y + 280 };
+  // packed earth floor with straw, covering the field inside
+  p(rbox(HW * 2 - 20, 4, D - 20, 2, 1), 0x9a7448, { p: [0, -1.7, 0], f: 'soil' });
+  gable(-D / 2, [groundDoor, loftDoor]);
+  gable(D / 2, []);
+  // the big doors swung open against the front wall, X-braced
+  for (const [x, sx] of [[groundDoor.x0 - 110, -1], [groundDoor.x1 + 110, 1]] as const) {
+    p(rbox(200, 470, 14, 6, 1), 0x8c2620, { p: [x + sx * 4, 235, -D / 2 - 30], r: [0, sx * 0.25, 0] }, 2);
+    for (const r of [1.1, -1.1]) p(rbox(16, 500, 18, 5, 1), TRIM, { p: [x + sx * 4, 235, -D / 2 - 40], r: [0, sx * 0.25, r * 0.42] });
+  }
+  // side walls with a row of windows (sun shafts come through these)
+  for (const sx of [-1, 1]) for (let z = -D / 2 + 30; z < D / 2; z += 60) {
+    const win = Math.abs(((z + D / 2) % 700) - 350) < 110;
+    const spans: [number, number][] = win ? [[0, 520], [720, H]] : [[0, H]];
+    for (const [a, b] of spans) p(rbox(16, b - a, 58, 3, 1), (z / 60) % 2 ? RED : RED_D, { p: [sx * HW, (a + b) / 2, z] });
+  }
+  for (const sx of [-1, 1]) for (const y of [0, H]) p(rbox(26, 26, D + 30, 6, 1), TRIM, { p: [sx * (HW + 6), y + (y ? 0 : 13), 0] });
+  // gambrel roof, shingle courses, ridge
+  for (const sx of [-1, 1]) {
+    const lw = Math.hypot(HW - KX, KNEE - H), uw = Math.hypot(KX, RIDGE - KNEE);
+    p(rbox(lw + 60, 22, D + 140, 8, 1), 0x5a3020, { p: [sx * (HW + KX) / 2 + sx * 14, (H + KNEE) / 2 + 8, 0], r: [0, 0, sx * -Math.atan2(KNEE - H, HW - KX)] }, 2);
+    p(rbox(uw + 30, 22, D + 140, 8, 1), 0x5a3020, { p: [sx * KX / 2, (KNEE + RIDGE) / 2 + 10, 0], r: [0, 0, sx * -Math.atan2(RIDGE - KNEE, KX)] }, 2);
+    for (let k = 1; k < 6; k++) { const u = k / 6, x = HW + (KX - HW) * u; p(rbox(8, 10, D + 142, 3, 1), 0x4a2618, { p: [sx * (x + 8), roofY(x) + 20, 0], r: [0, 0, sx * -Math.atan2(KNEE - H, HW - KX)] }); }
+  }
+  p(rbox(36, 36, D + 160, 8, 1), 0x3a1e12, { p: [0, RIDGE + 18, 0] });
+  // inside: tie beams and posts
+  for (let z = -D / 2 + 300; z < D / 2; z += 600) {
+    p(rbox(HW * 2, 26, 26, 5, 1), BEAM, { p: [0, H - 20, z] });
+    p(rbox(18, RIDGE - H, 18, 5, 1), BEAM, { p: [0, (H + RIDGE) / 2 - 20, z] });
+  }
+  // hayloft deck: over the loft half all the way, and right across the back where the lanes turn
+  const back0 = -D / 2 + BARN_FLAT + BARN_RAMP;
+  const deck = (x0: number, x1: number, z0: number, z1: number) => {
+    for (let x = x0 + 22; x < x1; x += 44) p(rbox(42, 14, z1 - z0, 3, 1), (x / 44) % 2 ? PLANK : 0xb88a55, { p: [x, LOFT_Y - 9, (z0 + z1) / 2], f: 'wood' });
+  };
+  deck(-200, HW - 10, -D / 2 + 10, back0);
+  deck(-HW + 10, HW - 10, back0, D / 2 - 10);
+  for (let z = -D / 2 + 150; z < back0; z += 500) {
+    p(rbox(24, LOFT_Y, 24, 6, 1), BEAM, { p: [-190, LOFT_Y / 2 - 9, z] });
+    p(rbox(14, 70, 14, 4, 1), BEAM, { p: [-205, LOFT_Y + 30, z] });
+  }
+  p(rbox(10, 12, back0 + D / 2, 4, 1), BEAM, { p: [-205, LOFT_Y + 62, (back0 - D / 2) / 2] });
+  // stalls under the loft facing the ground lane: low partitions and gates
+  for (let z = -D / 2 + 200; z <= -D / 2 + BARN_FLAT; z += 500) p(rbox(300, 150, 14, 5, 1), PLANK, { p: [-40, 75, z] }, 1);
+  for (let z = -D / 2 + 260; z < -D / 2 + BARN_FLAT; z += 500) for (const y of [40, 100]) p(rbox(10, 14, 120, 4, 1), PLANK, { p: [-196, y, z + 60] });
+  // hay stacked on the loft, tack on the walls, straw on the floor
+  for (let z = -D / 2 + 200; z < D / 2 - 200; z += 260) {
+    p(rbox(110, 70, 120, 12, 2), STRAW, { p: [HW - 70, LOFT_Y + 35, z] }, 3);
+    if ((z / 260) % 2 < 1) p(rbox(110, 70, 120, 12, 2), 0xd9b24c, { p: [HW - 70, LOFT_Y + 105, z + 30] }, 3);
+  }
+  for (const z of [-D / 2 + 400, -D / 2 + 900]) {
+    p(torus(40, 6, 8, 24), 0x5a3020, { p: [-HW + 14, 330, z], r: [0, Math.PI / 2, 0] });
+    p(cyl(4, 4, 160, 6), 0x9c6b3f, { p: [-HW + 16, 250, z + 120], r: [0, 0, 0.2] });
+  }
+  for (let i = 0; i < 40; i++) {
+    const r = seeded(i * 7)(); const r2 = seeded(i * 13 + 1)();
+    p(sphere(30, 8, 5), 0xe2c463, { p: [-HW + 60 + r * (HW * 2 - 120), 1, -D / 2 + 60 + r2 * (D - 120)], s: [1.4, 0.12, 1] });
   }
   return merge(P);
 }

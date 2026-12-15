@@ -100,6 +100,8 @@ export function buildTrackMesh(def: TrackDef, path: TrackPath): THREE.Group {
   const road = ribbon(path, def, 0, 0, 0.6, (i) => {
     const t = path.s[i] / path.length;
     const s = path.surfaceAt(t);
+    // barn floors: planks on the ramp and loft
+    if (def.id === 'barnyard' && path.ys[i] > 4 && path.hasWall(t)) return colorAt(0xc89b62, path.xs[i], path.zs[i], 0.05);
     return colorAt(s === 'road' ? base : SURF[s], path.xs[i], path.zs[i]);
   });
   const roadMesh = new THREE.Mesh(road, clayMaterial(-1, { repeat: 1, bumpScale: 0.6, fam: 'soil' }));
@@ -152,7 +154,8 @@ export function buildTrackMesh(def: TrackDef, path: TrackPath): THREE.Group {
       if (def.embank && !path.hasWall(t)) continue; // sits on a bank, not on stilts
       const w = path.ws[i] / 2, rx = -path.tz[i], rz = path.tx[i], h = Math.atan2(path.tx[i], path.tz[i]);
       // slab underside
-      if (i % 2 === 0) P.push(part(rbox(path.ws[i] + 40, 14, 110, 5), 0x9a8b78, { p: [path.xs[i], y - 7, path.zs[i]], r: [0, h, 0] }, 1));
+      const pitch = -Math.atan(path.ty[i]);
+      if (i % 2 === 0) P.push(part(rbox(path.ws[i] + 40, 14, 110, 5), def.id === 'barnyard' ? 0x8a6a44 : 0x9a8b78, { p: [path.xs[i], y - 8, path.zs[i]], r: [pitch, h, 0] }, 1));
       if (i % 7 === 0) {
         if (silo && Math.hypot(path.xs[i] - silo.x, path.zs[i] - silo.z) < 1000) {
           const dx = silo.x - path.xs[i], dz = silo.z - path.zs[i], d = Math.hypot(dx, dz);
@@ -164,8 +167,8 @@ export function buildTrackMesh(def: TrackDef, path: TrackPath): THREE.Group {
       }
       if (path.hasWall(t) && i % 2 === 0) for (const side of [-1, 1]) {
         const o = side * (w + 14);
-        P.push(part(rbox(8, 40, 8, 2), 0x6b7b85, { p: [path.xs[i] + rx * o, y + 20, path.zs[i] + rz * o] }));
-        P.push(part(rbox(5, 6, 120, 2), 0xd63a2a, { p: [path.xs[i] + rx * o, y + 38, path.zs[i] + rz * o], r: [0, h, 0] }));
+        P.push(part(rbox(8, 40, 8, 2), def.id === 'barnyard' ? 0x7a5230 : 0x6b7b85, { p: [path.xs[i] + rx * o, y + 20, path.zs[i] + rz * o] }));
+        P.push(part(rbox(5, 6, 120, 2), def.id === 'barnyard' ? 0x8a5a2e : 0xd63a2a, { p: [path.xs[i] + rx * o, y + 38, path.zs[i] + rz * o], r: [pitch, h, 0] }));
       }
     }
     if (P.length) { const m = new THREE.Mesh(merge(P), mat); m.castShadow = true; m.receiveShadow = true; group.add(m); }

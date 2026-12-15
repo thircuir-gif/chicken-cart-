@@ -14,6 +14,15 @@ import { PostFx, getQuality, skyEnvironment, type Quality } from './post';
 import type { PropKind } from '../sim/trackDef';
 import { Shake, cameraLayers, cameraPose, headLayer, overlayLayer, type ViewMode } from './cameras';
 import { Suspension } from './suspension';
+import { FarmView } from './farmView';
+import type { TrackId } from '../sim/trackDef';
+
+/** Sun per track: colour, strength and where it sits relative to the kart (low and warm = late afternoon). */
+const LIGHT: Record<TrackId, { color: number; power: number; off: [number, number, number]; hemi: number }> = {
+  garden: { color: 0xffe6c0, power: 2.6, off: [1500, 3000, 900], hemi: 0.55 },
+  coop: { color: 0xffe6c0, power: 2.6, off: [1500, 3000, 900], hemi: 0.55 },
+  barnyard: { color: 0xffb46e, power: 3.1, off: [-2600, 1500, 1500], hemi: 0.5 },
+};
 
 type KartView = {
   root: THREE.Group; body: THREE.Group; cart: CartRig; chicken: ChickenRig; hand: THREE.Mesh; shadow: THREE.Mesh;
@@ -26,7 +35,8 @@ type Cam = {
 
 /** Camera shake per race event for the racer's own camera (full in first person). */
 const TMP = new THREE.Vector3();
-const SHAKE: Partial<Record<string, number>> = { land: 0.6, bump: 0.5, hit: 1, beeHit: 1, henPeck: 0.6, eggCrack: 0.8, wall: 0.4 };
+const GREY = new THREE.Color(0x8a9098);
+const SHAKE: Partial<Record<string, number>> = { land: 0.6, bump: 0.5, hit: 1, beeHit: 1, henPeck: 0.6, eggCrack: 0.8, wall: 0.4, farmHit: 0.7 };
 
 const BIG_SHADOW: Set<PropKind> = new Set(['cabbage', 'tomatoPlant', 'sunflower', 'wateringCan', 'tractor', 'tyre', 'hayBale', 'barn', 'silo', 'cornStalk', 'tree', 'pumpkin', 'boot', 'bucket', 'coop', 'fencePost', 'banner', 'seedSack', 'trough', 'lettuce']);
 
@@ -49,6 +59,10 @@ export class RaceView {
   private w = 1; private h = 1;
   readonly quality: Quality;
   private skyDome!: THREE.Mesh;
+  private hemi!: THREE.HemisphereLight;
+  private light: (typeof LIGHT)[TrackId];
+  private farmView: FarmView | null = null;
+  private fogBase = new THREE.Color();
 
   constructor(canvas: HTMLCanvasElement, private sim: RaceSim, humanRacers: number[], quality: Quality = getQuality()) {
     // two viewports cost twice as much: split-screen steps high down to medium
@@ -64,6 +78,7 @@ export class RaceView {
     this.renderer.autoClear = false;
 
     const def = sim.def;
+    this.light = LIGHT[def.id];
     this.scene.background = new THREE.Color(def.sky);
     {
       // painted sky dome: warm haze at the horizon, deeper blue overhead
@@ -81,10 +96,12 @@ export class RaceView {
       this.scene.add(this.skyDome);
     }
     this.scene.fog = new THREE.Fog(new THREE.Color(def.sky).lerp(new THREE.Color(0xfff2d8), 0.5), 5000, 19000);
+    this.fogBase.copy((this.scene.fog as THREE.Fog).color);
     this.scene.environment = skyEnvironment(this.renderer, def.sky, def.ground);
     this.scene.environmentIntensity = 0.9;
-    this.scene.add(new THREE.HemisphereLight(0xfff4e0, 0x6a5a40, 0.55));
-    this.sun = new THREE.DirectionalLight(0xffe6c0, 2.6);
+    this.hemi = new THREE.HemisphereLight(0xfff4e0, 0x6a5a40, this.light.hemi);
+    this.scene.add(this.hemi);
+    this.sun = new THREE.DirectionalLight(this.light.color, this.light.power);
     this.sun.castShadow = true;
     this.sun.shadow.mapSize.set(2048, 2048);
     const sc = this.sun.shadow.camera;
@@ -98,6 +115,7 @@ export class RaceView {
     this.scene.add(buildTrackMesh(def, sim.path));
     this.addProps();
     this.addClouds();
+    if (sim.farm || def.props.some((p) => p.kind === 'bigBarn')) this.farmView = new FarmView(this.scene, sim, this.quality, new THREE.Vector3(...this.light.off));
     this.scene.add(this.fx.group);
 
     for (const r of sim.race.racers) this.karts.push(this.makeKart(r));
@@ -259,6 +277,8 @@ export class RaceView {
         case 'slip': this.fx.burst('muck', p, 12, 90, 140); break;
         case 'land': this.fx.burst('dust', p, 8, 80, 30, 2); break;
         case 'itemGot': this.fx.burst('spark', p, 8, 70, 160); break;
+        case 'farmHit': this.fx.burst('feather', p, 8); this.fx.burst('dust', p, 8, 90, 50, 2); break;
+        case 'splash': this.fx.burst('muck', p, 14, 110, 150); break;
       }
       const kick = SHAKE[e.type];
       if (kick) for (const c of this.cams) {
@@ -362,6 +382,8 @@ export class RaceView {
 
     this.handleEvents();
     this.fx.update(dt);
+    this.farmView?.update(dt);
+    const rain = sim.farm?.raining ?? 0;
 
     // cameras & viewports
     this.renderer.setScissorTest(true);
@@ -374,8 +396,17 @@ export class RaceView {
       this.renderer.setViewport(0, y, this.w, vh);
       this.renderer.setScissor(0, y, this.w, vh);
       const k = race.racers[c.racer].kart;
-      this.sun.position.set(k.pos.x + 1500, k.pos.y + 3000, k.pos.z + 900);
+      const [ox, oy, oz] = this.light.off;
+      this.sun.position.set(k.pos.x + ox, k.pos.y + oy, k.pos.z + oz);
       this.sun.target.position.set(k.pos.x, k.pos.y, k.pos.z);
+      // dim inside the barn, grey under the rain
+      const inside = this.farmView?.insideBarn(c.cam.position) ?? 0;
+      this.sun.intensity = this.light.power * (1 - 0.55 * rain);
+      this.hemi.intensity = this.light.hemi * (1 - 0.5 * inside) * (1 - 0.2 * rain);
+      this.scene.environmentIntensity = 0.9 * (1 - 0.6 * inside) * (1 - 0.3 * rain);
+      (this.scene.fog as THREE.Fog).color.copy(this.fogBase).lerp(GREY, 0.5 * rain);
+      (this.scene.fog as THREE.Fog).near = 5000 - 3000 * rain;
+      this.farmView?.beforeRender(c.cam, i === 0 ? dt : 0);
       this.skyDome.position.copy(c.cam.position);
       if (c.post) { c.post.setFocus(c.cam.position.distanceTo(new THREE.Vector3(k.pos.x, k.pos.y + 20, k.pos.z))); c.post.render(dt, this.time); }
       else this.renderer.render(this.scene, c.cam);
@@ -412,6 +443,7 @@ export class RaceView {
     else { c.pos.lerp(want, 1 - Math.exp(-10 * dt)); c.look.lerp(look, 1 - Math.exp(-14 * dt)); }
     const fov = (k.boostTimer > 0 ? 72 : 62) + (eyes ? 6 : 0);
     if (Math.abs(c.cam.fov - fov) > 0.1) { c.cam.fov += (fov - c.cam.fov) * (1 - Math.exp(-6 * dt)); c.cam.updateProjectionMatrix(); }
+    if (!eyes) this.farmView?.clampCamera(c.pos, k.pos);
     c.cam.position.copy(c.pos);
     c.cam.lookAt(c.look);
     const sh = c.shake.step(dt);

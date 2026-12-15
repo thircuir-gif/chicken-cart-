@@ -132,6 +132,34 @@ export class Audio {
     e.gain.gain.setTargetAtTime(0.03 + s * 0.035, t, 0.1);
   }
 
+  /** Rain on the roof and the road: a looping filtered noise bed (0 silent … 1 full shower). */
+  rainLevel = 0;
+  private rainNode: { src: AudioBufferSourceNode; gain: GainNode } | null = null;
+  rain(level: number): void {
+    this.rainLevel = Math.max(0, Math.min(1, level));
+    if (!this.ctx || !this.sfxBus) return;
+    const c = this.ctx;
+    if (!this.rainNode && this.rainLevel > 0) {
+      const buf = this.noiseBuffer();
+      if (!buf) return;
+      const src = c.createBufferSource(); src.buffer = buf; src.loop = true;
+      const hp = c.createBiquadFilter(); hp.type = 'highpass'; hp.frequency.value = 900;
+      const lp = c.createBiquadFilter(); lp.type = 'lowpass'; lp.frequency.value = 5200;
+      const gain = c.createGain(); gain.gain.value = 0;
+      src.connect(hp); hp.connect(lp); lp.connect(gain); gain.connect(this.sfxBus);
+      src.start();
+      this.rainNode = { src, gain };
+    }
+    this.rainNode?.gain.gain.setTargetAtTime(0.11 * this.rainLevel, c.currentTime, 0.4);
+  }
+
+  stopRain(): void {
+    this.rainLevel = 0;
+    if (!this.rainNode) return;
+    try { this.rainNode.src.stop(); this.rainNode.gain.disconnect(); } catch { /* already stopped */ }
+    this.rainNode = null;
+  }
+
   stopEngines(): void {
     for (const e of this.engines.values()) {
       try { e.osc.stop(); e.sub.stop(); e.lfo.stop(); e.gain.disconnect(); } catch { /* already stopped */ }
