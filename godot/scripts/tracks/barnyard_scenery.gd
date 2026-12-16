@@ -41,9 +41,48 @@ static func build(t: Barnyard) -> Node3D:
 	_fences_and_hay(c)
 	_pond(c)
 	_animals(c)
+	_grass(c)
 	return c.root
 
+## Clay grass everywhere off the road (MultiMesh, amount and draw distance from Quality).
+static func _grass(c: Ctx, q := -1) -> void:
+	var rules: Array[Dictionary] = [
+		{mesh = GrassMesh.clump(16, 0.3, 1, 0.45), per_m2 = 0.45, scale = Vector2(0.8, 1.3)},
+		{mesh = GrassMesh.clump(9, 0.42, 2, 0.3), per_m2 = 0.25, scale = Vector2(0.8, 1.2)},
+	]
+	var g: Array = c.t.terrain.get_meta(&"grid")
+	var lo: Vector2 = g[0]
+	var area := AABB(Vector3(lo.x, -10.0, lo.y), Vector3((int(g[2]) - 1) * g[1], 40.0, (int(g[3]) - 1) * g[1]))
+	var s := Scatter.build(area, rules, scatter_keep(c.t), c.ground, q, {edge = Scatter.road_edge(c.t.path, road_approx(c.t))})
+	s.name = "Grass"
+	c.root.add_child(s)
+
 # --- placement ----------------------------------------------------------------
+
+## Keep-filter for grass and plants: off the road (min_road from its edge), off the shortcuts and their
+## run-ins, out of the barn and out of the pond.
+static func scatter_keep(t: Barnyard, min_road := 1.5) -> Callable:
+	var extra: Array[Callable] = []
+	for s in t.shortcuts():
+		extra.append(Scatter.corridor(s.points, s.get("approach_width", s.width), min_road))
+	var always: Array[Callable] = [func(p: Vector3) -> bool: return in_barn(t, p, 1.0)]
+	# the raised lanes are not in the ground's road grid: keep everything clear beside them
+	var lane := PackedVector3Array()
+	var d: float = t.marks.rampStart
+	while t.is_elevated(d) and lane.size() < 400:
+		lane.append(t.path.point_at(d))
+		d += 2.0
+	if lane.size() > 1:
+		always.append(Scatter.corridor(lane, t.path.width_at(t.marks.rampStart), 6.0))
+	var pond := t.find_element(&"pond") as Node3D
+	if pond != null:
+		var pc := pond.position
+		always.append(func(p: Vector3) -> bool: return Vector2(p.x - pc.x, p.z - pc.z).length() < 13.5)
+	return Scatter.road_keep(t.path, extra, min_road, road_approx(t), always)
+
+## Approximate metres from the nearest road or shortcut edge (the ground's build grid).
+static func road_approx(t: Barnyard) -> Callable:
+	return func(p: Vector3) -> float: return TerrainBuilder.road_edge_at(t.terrain, p.x, p.z)
 
 ## True if a prop of `radius` at `p` keeps clear of the road, the shortcuts, the barn and the pond.
 static func clear(c: Ctx, p: Vector3, radius: float, inside_barn := false) -> bool:
@@ -66,16 +105,23 @@ static func clear(c: Ctx, p: Vector3, radius: float, inside_barn := false) -> bo
 	return true
 
 static func _barn_local(c: Ctx, p: Vector3) -> Vector2:
-	var fr := c.t.barn_frame()
+	return barn_local(c.t, p)
+
+static func barn_local(t: Barnyard, p: Vector3) -> Vector2:
+	var fr := t.barn_frame()
 	var l := fr.affine_inverse() * p
 	return Vector2(l.x, -l.z)  # (lateral, along)
 
 static func _in_barn(c: Ctx, p: Vector3, margin: float) -> bool:
-	var l := _barn_local(c, p)
+	return in_barn(c.t, p, margin)
+
+## True inside the barn's footprint (floor, ramp and loft) grown by `margin`.
+static func in_barn(t: Barnyard, p: Vector3, margin: float) -> bool:
+	var l := barn_local(t, p)
 	var lo := INF
 	var hi := -INF
 	var depth := 0.0
-	for b: Array in c.t.barn_boxes:
+	for b: Array in t.barn_boxes:
 		lo = minf(lo, minf(b[0], b[1]))
 		hi = maxf(hi, maxf(b[0], b[1]))
 		depth = maxf(depth, maxf(b[4], b[5]))

@@ -143,9 +143,27 @@ static func build(sources: Array, opts := {}) -> Node3D:
 	var road_e := PackedFloat32Array()
 	road_e.resize(W * D)
 	for k in W * D:
-		road_e[k] = best_d[k] - edge[k] if best_d[k] < INF else INF
+		road_e[k] = best_d[k] - edge[k] if best_d[k] < INF else FAR
 	root.set_meta(&"road_e", road_e)
 	return root
+
+const FAR := 1000.0
+
+## Metres from the nearest road or shortcut edge at (x, z), from the build grid (about 2 m accuracy;
+## FAR beyond the ground's falloff). Raised lanes (not sources) do not count.
+static func road_edge_at(terrain: Node3D, x: float, z: float) -> float:
+	var g: Array = terrain.get_meta(&"grid")
+	var lo: Vector2 = g[0]
+	var cell: float = g[1]
+	var W: int = g[2]
+	var D: int = g[3]
+	var e: PackedFloat32Array = terrain.get_meta(&"road_e")
+	var fx := clampf((x - lo.x) / cell, 0.0, W - 1.001)
+	var fz := clampf((z - lo.y) / cell, 0.0, D - 1.001)
+	var ix := int(fx)
+	var iz := int(fz)
+	# the smallest corner (never overestimates by more than a cell diagonal)
+	return minf(minf(e[iz * W + ix], e[iz * W + ix + 1]), minf(e[(iz + 1) * W + ix], e[(iz + 1) * W + ix + 1]))
 
 const GROUND_SHADER := preload("res://shaders/ground.gdshader")
 const ROAD_FADE := 12.0
