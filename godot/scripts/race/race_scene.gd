@@ -26,6 +26,8 @@ var results: ResultsPanel
 var touch: TouchControls
 var _loading: Label
 var _is_built := false
+var crowds := {}                  # id -> FarmLife.Crowd (Barnyard scenery)
+var _last_dist := PackedFloat32Array()   # 1 once a racer has been cheered over the jump this pass
 
 static func make(s: Dictionary) -> RaceScene:
 	var rs: RaceScene = (load("res://scenes/race.tscn") as PackedScene).instantiate()
@@ -176,9 +178,49 @@ func _build() -> void:
 	race.go.connect(func() -> void: Sfx.music(true))
 	race.racer_finished.connect(_on_finished)
 	race.race_over.connect(_on_race_over)
+	_wire_crowds()
 	Quality.apply(self)
 	_is_built = true
 	built.emit()
+
+## The green crowd cheers at GO, on each human lap and finish; the jump crowd when a kart flies past.
+func _wire_crowds() -> void:
+	var karts: Array[Node3D] = []
+	for r in race.racers:
+		karts.append(r.kart)
+		_last_dist.append(0.0)
+	for n: Node in track.find_children("*", "Node3D", true, false):
+		if n is FarmLife.Crowd:
+			var c := n as FarmLife.Crowd
+			crowds[c.id] = c
+			c.karts = karts
+	if crowds.is_empty():
+		return
+	race.go.connect(func() -> void: _cheer(&"green"))
+	race.lap_started.connect(func(r: Racer, lap: int) -> void:
+		if r.human and lap > 1:
+			_cheer(&"green"))
+	race.racer_finished.connect(func(r: Racer) -> void:
+		if r.human:
+			_cheer(&"green"))
+
+func _cheer(id: StringName, strength := 1.0) -> void:
+	var c: FarmLife.Crowd = crowds.get(id)
+	if c != null:
+		c.cheer(strength)
+
+func _watch_jump() -> void:
+	if not crowds.has(&"jump") or not track is Barnyard:
+		return
+	var m: float = (track as Barnyard).marks[&"jump"]
+	for r in race.racers:
+		var d := r.track_dist - m
+		if d >= 0.0 and d < 30.0:
+			if r.kart.in_air() and _last_dist[r.id] == 0.0:
+				_last_dist[r.id] = 1.0
+				_cheer(&"jump")
+		else:
+			_last_dist[r.id] = 0.0
 
 func is_built() -> bool:
 	return _is_built
@@ -218,6 +260,7 @@ func set_paused(p: bool) -> void:
 func _process(_dt: float) -> void:
 	if not _is_built:
 		return
+	_watch_jump()
 	if Input.is_action_just_pressed(&"pause"):
 		set_paused(not get_tree().paused)
 

@@ -16,6 +16,7 @@ static func dress(c: BarnyardScenery.Ctx) -> void:
 	_fields(c)
 	_orchard(c)
 	_village(c)
+	_life(c)
 	_plants(c)
 
 # --- helpers ------------------------------------------------------------------------
@@ -283,6 +284,110 @@ static func _village(c: BarnyardScenery.Ctx) -> void:
 		{n = "churn", r = 0.4, q = 2}, {n = "crate2", r = 0.6, q = 2}, {n = "gas_bottle", r = 0.3, q = 2},
 		{n = "signpost", r = 1.0, q = 1},
 	], 5.0, 0.8, 2.5, 0.0, 3.0)
+
+# --- life -----------------------------------------------------------------------------
+
+## Crowds (green 50%, jump 30%, pub 20% of Quality.crowd), farmers at work, chimney smoke, birds,
+## the mill wheel turning and animals grazing.
+static func _life(c: BarnyardScenery.Ctx) -> void:
+	var t := c.t
+	var n := Quality.crowd(c.q)
+	var green := roundi(n * 0.5)
+	var jump := roundi(n * 0.3)
+	_crowd(c, &"green", green, [8.0, 18.0, -10.0, 26.0])
+	_crowd(c, &"jump", jump, [float(t.marks.jump) + 6.0 - t.path.length, float(t.marks.jump) - 6.0 - t.path.length, float(t.marks.jump) + 16.0 - t.path.length])
+	var pub_d := float(t.marks.home) + 40.0
+	for m: Node in c.root.get_children():
+		if String(m.name).begins_with("pub_"):
+			pub_d = t.path.project((m as Node3D).global_position).dist
+	_crowd(c, &"pub", n - green - jump, [pub_d + 3.0, pub_d - 6.0, pub_d + 10.0, pub_d - 14.0])
+	# farmers at work
+	var dfork := t.off(&"field", 30.0)
+	var fp := c.at(dfork, t.path.width_at(dfork) * 0.5 + 11.0)
+	if BarnyardScenery.clear(c, fp, 1.0) and BarnyardScenery.free_of_props(c, fp, 1.0):
+		var fork := FarmLife.FarmerJob.new()
+		fork.job = &"fork"
+		c.life.add_child(fork)
+		fork.position = fp
+		fork.rotation.y = c.rng.randf() * TAU
+	if c.q >= Quality.MEDIUM:
+		var dp := t.off(&"pen", 20.0)
+		for side: float in [1.0, -1.0]:
+			var a := c.at(dp, side * (t.path.width_at(dp) * 0.5 + 7.0))
+			var b := c.at(dp + 14.0, side * (t.path.width_at(dp + 14.0) * 0.5 + 7.0))
+			if BarnyardScenery.clear(c, a, 1.0) and BarnyardScenery.clear(c, b, 1.0):
+				var bucket := FarmLife.FarmerJob.new()
+				bucket.job = &"bucket"
+				bucket.a = a
+				bucket.b = b
+				bucket.height_at = c.ground
+				c.life.add_child(bucket)
+				break
+	for lat: float in [46.0, -46.0, 54.0]:
+		var a := c.at(t.off(&"field", 20.0), lat)
+		var b := c.at(t.off(&"fieldEnd", -20.0), lat)
+		var ok := true
+		for k in 11:
+			if not BarnyardScenery.clear(c, a.lerp(b, k / 10.0), 3.0):
+				ok = false
+				break
+		if ok:
+			var drive := FarmLife.FarmerJob.new()
+			drive.job = &"drive"
+			drive.a = a
+			drive.b = b
+			drive.height_at = c.ground
+			c.life.add_child(drive)
+			break
+	# smoke from every chimney
+	for ch: Node3D in c.root.find_children("chimney", "Node3D", true, false):
+		ch.add_child(FarmLife.Smoke.new())
+	# birds: over the green, the fields and the pond
+	var over: Array[float] = [10.0, t.off(&"field", 90.0), t.off(&"fieldEnd", 60.0)]
+	for k in c.q + 1:
+		var flock := FarmLife.BirdFlock.new()
+		flock.position = t.path.point_at(over[k]) + Vector3.UP * 22.0
+		c.life.add_child(flock)
+	# the mill wheel turns, animals graze
+	for m: Node in c.root.get_children():
+		var nm := String(m.name)
+		if nm.begins_with("water_mill"):
+			var sp := FarmLife.Spin.new()
+			sp.target = m.find_child("wheel", true, false) as Node3D
+			m.add_child(sp)
+		elif nm.begins_with("sheep") or nm.begins_with("goose") or nm.begins_with("cow2") or nm.begins_with("horse") or nm.begins_with("sheepdog"):
+			var g := FarmLife.Graze.new()
+			g.head = m.find_child("head", true, false) as Node3D
+			m.add_child(g)
+
+## A crowd of `n` beside the road at the first clear spot of `ds` (metres along), facing the road.
+static func _crowd(c: BarnyardScenery.Ctx, id: StringName, n: int, ds: Array) -> void:
+	if n <= 0:
+		return
+	var length := clampf(n * 0.95 / ceilf(n / 10.0), 3.0, 9.5)
+	var rows := ceili(n / floorf(length / 0.95))
+	var rad := maxf(length * 0.5, rows * 1.05) + 0.6
+	for d0: float in ds:
+		var d := fposmod(d0, c.t.path.length)
+		if c.t.is_elevated(d):
+			continue
+		var hw := c.t.path.width_at(d) * 0.5
+		for side: float in [1.0, -1.0]:
+			for extra: float in [2.0, 4.5, 7.0]:
+				var p := c.at(d, side * (hw + rad + extra))
+				if not BarnyardScenery.clear(c, p, rad) or not BarnyardScenery.free_of_props(c, p, rad):
+					continue
+				var to_road := c.t.path.point_at(d) - p
+				to_road.y = 0.0
+				var crowd := FarmLife.Crowd.new()
+				crowd.id = id
+				# front row nearest the road: the crowd's +Z rows go back from the road
+				var front := p + to_road.normalized() * (rows - 1) * 0.5
+				crowd.setup(Transform3D(Basis.looking_at(to_road.normalized()), front), n, length)
+				c.life.add_child(crowd)
+				c.spots.append(Vector4(p.x, p.y, p.z, rad))
+				return
+	push_warning("no room for the %s crowd" % id)
 
 # --- plants ---------------------------------------------------------------------------
 
