@@ -42,7 +42,20 @@ def mats():
         iron=k("metal", "iron", 0x4A4744), canvas=k("cloth", "canvas", 0x8E8F62), muck=k("clay", "muck", 0x5C3B1E),
         fl_blue=k("cloth", "flag_blue", 0x3D6FB0), flag_red=k("cloth", "flag_red", 0xC8453A), flag_yellow=k("cloth", "flag_yellow", 0xF2C84B),
         flag_green=k("cloth", "flag_green", 0x4E9A4A), flag_white=k("cloth", "flag_white", 0xF1EAD8), skin=k("clay", "skin", 0xE9B48F),
-        denim=k("cloth", "denim", 0x46618A), shirt=k("cloth", "shirt", 0xC8453A), hat=k("straw", "hat", 0xD8B96A), sign=k("wood", "sign", 0x2F4A3A), gold=k("clay", "gold", 0xE5B53A),
+        denim=k("cloth", "denim", 0x46618A), shirt=k("cloth", "shirt", 0xC8453A), hat=k("straw", "hat", 0xD8B96A),
+        cap=k("cloth", "cap", 0x6B5E4E), wellies=k("clay", "wellies", 0x2F4A2E), cord=k("cloth", "cord", 0x8A6A3E),
+        skirt=k("cloth", "skirt", 0x6E4C7A), scarf=k("cloth", "scarf", 0xD9A441), hair=k("clay", "hair", 0x5A3A22),
+        grey_hair=k("clay", "greyhair", 0xC9C4BC), nose=k("clay", "nose", 0xE09A80), eye_w=k("clay", "eyewhite", 0xFBFAF4),
+        wool=k("clay", "wool", 0xF1ECE0), face_dark=k("clay", "sheepface", 0x2E2A27), goose_w=k("clay", "goose", 0xF6F3EC),
+        beak=k("clay", "beak", 0xF2A93B), cow_w=k("clay", "cow", 0xF3EFE6), cow_patch=k("clay", "cowpatch", 0x3A332E),
+        pink=k("clay", "pink", 0xF2A7B0), horn=k("clay", "horn", 0xCDBB98), horse=k("clay", "horse", 0x8A5A35),
+        mane=k("clay", "mane", 0x3C2A1C), dog_b=k("clay", "dogblack", 0x24201E), dog_w=k("clay", "dogwhite", 0xF2EEE6),
+        bird=k("clay", "bird", 0x4A4744), stem=k("clay", "stem", 0x4F7F35), corn_y=k("clay", "corn", 0xE8C14A),
+        wheat=k("straw", "wheat", 0xD9B860), cabbage=k("clay", "cabbage", 0x8DB46A), reed=k("clay", "reed", 0x6E8A46),
+        trunk=k("wood", "trunk", 0x6B4A2E), canopy=k("clay", "canopy", 0x5A8A3A), canopy2=k("clay", "canopy2", 0x6E9C44),
+        far_a=k("clay", "field_a", 0x7FA552), far_b=k("clay", "field_b", 0xA8B85E), far_c=k("clay", "field_c", 0xC9B45C),
+        far_d=k("clay", "field_d", 0x6A9446), far_hedge=k("clay", "far_hedge", 0x3F6630), far_wood=k("clay", "far_wood", 0x4A7236),
+        far_wall=k("clay", "far_wall", 0xD9CBB0), far_roof=k("clay", "far_roof", 0x8E4A38), far_slate=k("clay", "far_slate", 0x5A6070), sign=k("wood", "sign", 0x2F4A3A), gold=k("clay", "gold", 0xE5B53A),
     )
 
 
@@ -834,6 +847,451 @@ def muck_heap(m):
     return build("muck_heap", o, seed=64, sag=0.02, lumps=0.06)
 
 
+def lcap(name, mat, a, b, r, **kw):
+    """A low-poly rounded rod (people and animals)."""
+    return capsule(name, mat, a, b, r, subdiv=0, segments=8, rings=6, **{k: v for k, v in kw.items() if k != "subdiv"})
+
+
+def lblob(name, mat, loc, scale, rot=(0, 0, 0), lumps=0.0, seed=0, segments=10, **kw):
+    """A low-poly ball (people and animals): segments around, half as many rings."""
+    return blob(name, mat, loc, scale, rot=rot, lumps=lumps, seed=seed, subdiv=0, segments=min(segments, 10),
+                rings=max(4, min(segments, 10) // 2 + 1))
+
+
+def tiny(name, mat, loc, scale, rot=(0, 0, 0)):
+    """A ~30-triangle ball for plants."""
+    return blob(name, mat, loc, scale, rot=rot, lumps=0.0, subdiv=0, segments=5, rings=4)
+
+
+def pblob(name, mat, loc, scale, rot=(0, 0, 0), lumps=0.0, subdiv=0, segments=6, seed=0):
+    """A small low-poly ball for plants."""
+    return blob(name, mat, loc, scale, rot=rot, lumps=lumps, subdiv=0, segments=min(segments, 6), rings=4, seed=seed)
+
+
+def stick(name, mat, a, b, r, r2=None):
+    """A 3-sided stalk from a to b (plants)."""
+    a, b = Vector(a), Vector(b)
+    d = b - a
+    c = cone(name, mat, (a + b) * 0.5, r, r if r2 is None else r2, d.length, subdiv=0, segments=3)
+    c.rotation_euler = d.to_track_quat("Z", "Y").to_euler()
+    return c
+
+
+# --- people (original farm folk: round bodies, big hands, wellies) -----------------------------------
+
+def _person(m, name, shirt, legs, hat=None, hair=None, seated=False, held_r=None, held_l=None, arms_up=False, seed=0, h=1.0):
+    """Body is one mesh; arm_l, arm_r (pivot at the shoulder) and head (pivot at the neck) are children."""
+    z_hip = 0.45 if seated else 0.85
+    o = [lblob("torso", shirt, (0, 0, z_hip + 0.38), (0.27, 0.2, 0.42), lumps=0.03, subdiv=0, segments=12, seed=seed),
+         lblob("belly", shirt, (0, 0.05, z_hip + 0.25), (0.28, 0.22, 0.3), lumps=0.02, subdiv=0, segments=10)]
+    if legs == "skirt":
+        o.append(cone("skirt", m["skirt"], (0, 0, z_hip - 0.05), 0.33, 0.24, 0.45, subdiv=0))
+    for s in (-1, 1):
+        x = s * 0.12
+        if seated:
+            o.append(lcap("thigh", m[legs] if legs in m else m["denim"], (x, 0, 0.5), (x, 0.42, 0.5), 0.09, subdiv=0))
+            o.append(lcap("shin", m["wellies"], (x, 0.42, 0.5), (x, 0.48, 0.05), 0.08, subdiv=0))
+        else:
+            o.append(lcap("leg", m[legs] if legs in m else m["denim"], (x, 0, z_hip), (x, 0, 0.35), 0.1, subdiv=0))
+            o.append(lcap("boot", m["wellies"], (x, 0, 0.38), (x, 0.03, 0.06), 0.09, subdiv=0))
+            o.append(lblob("toe", m["wellies"], (x, 0.08, 0.06), (0.09, 0.13, 0.06), lumps=0.0, subdiv=0, segments=8))
+    neck = (0, 0, z_hip + 0.8)
+    head = [lblob("head", m["skin"], (0, 0, z_hip + 0.98), (0.17, 0.16, 0.19), lumps=0.02, subdiv=0, segments=12, seed=seed + 1),
+            lblob("nose", m["nose"], (0, 0.16, z_hip + 0.96), (0.055, 0.06, 0.05), lumps=0.0, subdiv=0, segments=8)]
+    for s in (-1, 1):
+        head.append(lblob("eye", m["eye_w"], (s * 0.06, 0.13, z_hip + 1.03), (0.035, 0.025, 0.035), lumps=0.0, subdiv=0, segments=8))
+        head.append(lblob("pupil", m["black"], (s * 0.06, 0.155, z_hip + 1.03), (0.016, 0.01, 0.018), lumps=0.0, subdiv=0, segments=6))
+        head.append(lblob("ear", m["skin"], (s * 0.17, 0, z_hip + 0.98), (0.03, 0.04, 0.05), lumps=0.0, subdiv=0, segments=6))
+    if hair:
+        head.append(lblob("hair", m[hair], (0, -0.04, z_hip + 1.06), (0.18, 0.17, 0.14), lumps=0.03, subdiv=0, segments=10))
+    if hat == "cap":
+        head.append(lblob("capcrown", m["cap"], (0, 0, z_hip + 1.12), (0.18, 0.18, 0.07), lumps=0.0, subdiv=0, segments=10))
+        head.append(lblob("peak", m["cap"], (0, 0.16, z_hip + 1.1), (0.13, 0.08, 0.02), lumps=0.0, subdiv=0, segments=8))
+    elif hat == "straw":
+        head.append(cylinder("brim", m["hat"], (0, 0, z_hip + 1.12), 0.32, 0.03, axis="Z", subdiv=0, segments=14, bevel=0.3))
+        head.append(cone("crown", m["hat"], (0, 0, z_hip + 1.2), 0.17, 0.13, 0.16, subdiv=0))
+    elif hat == "bobble":
+        head.append(lblob("beanie", m["scarf"], (0, 0, z_hip + 1.1), (0.18, 0.18, 0.12), lumps=0.0, subdiv=0, segments=10))
+        head.append(lblob("bobble", m["flag_white"], (0, 0, z_hip + 1.24), (0.05, 0.05, 0.05), lumps=0.0, subdiv=0, segments=6))
+    elif hat == "scarf":
+        head.append(lblob("headscarf", m["scarf"], (0, -0.02, z_hip + 1.06), (0.19, 0.18, 0.15), lumps=0.02, subdiv=0, segments=10))
+    kids = {"head": (neck, head)}
+    for s, nm, held in ((-1, "arm_l", held_l), (1, "arm_r", held_r)):
+        sh = (s * 0.3, 0, z_hip + 0.68)
+        if arms_up:
+            hand = (s * 0.42, 0.05, z_hip + 1.2)
+        elif seated:
+            hand = (s * 0.22, 0.4, z_hip + 0.5)
+        else:
+            hand = (s * 0.36, 0.05, z_hip + 0.15)
+        arm = [lcap("arm", shirt, sh, hand, 0.075, subdiv=0),
+               lblob("hand", m["skin"], hand, (0.07, 0.07, 0.08), lumps=0.0, subdiv=0, segments=8)]
+        if held is not None:
+            arm += held(hand)
+        kids[nm] = (sh, arm)
+    for p in sum([k[1] for k in kids.values()], o):
+        p.matrix_basis = Matrix.Scale(h, 4) @ p.matrix_basis
+    kids = {k: (tuple(Vector(v[0]) * h), v[1]) for k, v in kids.items()}
+    return build(name, o, children=kids, seed=seed, sag=0.0, lumps=0.012)
+
+
+def _fork(m):
+    def held(hand):
+        x, y, z = hand
+        return [lcap("fshaft", m["light_wood"], (x, y + 0.05, z - 0.5), (x, y + 0.05, z + 0.8), 0.022, subdiv=0),
+                slab("fhead", m["iron"], (x, y + 0.05, z + 0.85), (0.2, 0.03, 0.2), seg=1, bevel=0.0)]
+    return held
+
+
+def _pail(m):
+    def held(hand):
+        x, y, z = hand
+        return [cone("pail", m["galv"], (x, y, z - 0.22), 0.11, 0.14, 0.28, subdiv=0)]
+    return held
+
+
+def farmer_fork(m):
+    return _person(m, "farmer_fork", m["shirt"], "cord", hat="cap", held_r=_fork(m), seed=70)
+
+
+def farmer_bucket(m):
+    return _person(m, "farmer_bucket", m["scarf"], "skirt", hat="scarf", held_l=_pail(m), seed=71)
+
+
+def farmer_driver(m):
+    return _person(m, "farmer_driver", m["denim"], "cord", hat="straw", seated=True, seed=72)
+
+
+def person_a(m):
+    return _person(m, "person_a", m["shirt"], "denim", hat="cap", seed=73)
+
+
+def person_b(m):
+    return _person(m, "person_b", m["shirt"], "skirt", hair="hair", seed=74, h=0.95)
+
+
+def person_c(m):
+    return _person(m, "person_c", m["shirt"], "cord", hat="bobble", seed=75, h=0.9)
+
+
+def person_d(m):
+    return _person(m, "person_d", m["shirt"], "denim", hair="grey_hair", seed=76, h=1.05)
+
+
+# --- animals (each with a head child the game turns) -------------------------------------------------
+
+def _eyes(m, x, y, z, gap, r=0.03):
+    o = []
+    for s in (-1, 1):
+        o.append(lblob("eye", m["eye_w"], (x + s * gap, y, z), (r, r * 0.8, r), lumps=0.0, subdiv=0, segments=8))
+        o.append(lblob("pupil", m["black"], (x + s * gap, y + r * 0.7, z), (r * 0.5, r * 0.3, r * 0.55), lumps=0.0, subdiv=0, segments=6))
+    return o
+
+
+def sheep(m):
+    rnd = clay.seeded(80)
+    o = [lblob("fleece", m["wool"], (0, 0, 0.75), (0.45, 0.65, 0.4), lumps=0.06, subdiv=0, segments=14, seed=80)]
+    for _ in range(10):
+        o.append(lblob("curl", m["wool"], (rnd.uniform(-0.35, 0.35), rnd.uniform(-0.5, 0.5), rnd.uniform(0.85, 1.1)),
+                      (0.16, 0.16, 0.12), lumps=0.0, subdiv=0, segments=7))
+    for x in (-0.2, 0.2):
+        for y in (-0.4, 0.4):
+            o.append(lcap("leg", m["face_dark"], (x, y, 0.45), (x, y, 0.0), 0.05, subdiv=0))
+    head = [lblob("face", m["face_dark"], (0, 0.8, 0.95), (0.15, 0.22, 0.16), lumps=0.0, subdiv=0, segments=10),
+            lblob("topknot", m["wool"], (0, 0.72, 1.1), (0.14, 0.12, 0.08), lumps=0.03, subdiv=0, segments=8)]
+    head += _eyes(m, 0, 0.92, 1.02, 0.08)
+    for s in (-1, 1):
+        head.append(lblob("ear", m["face_dark"], (s * 0.17, 0.72, 1.0), (0.09, 0.04, 0.04), lumps=0.0, subdiv=0, segments=6))
+    return build("sheep", o, children={"head": ((0, 0.6, 0.95), head)}, seed=80, sag=0.0)
+
+
+def goose(m):
+    o = [lblob("body", m["goose_w"], (0, 0, 0.35), (0.2, 0.32, 0.2), lumps=0.02, subdiv=0, segments=12),
+         lblob("tail", m["goose_w"], (0, -0.32, 0.42), (0.1, 0.1, 0.08), lumps=0.0, subdiv=0, segments=8)]
+    for x in (-0.07, 0.07):
+        o.append(lcap("leg", m["beak"], (x, 0, 0.2), (x, 0, 0.02), 0.02, subdiv=0))
+        o.append(lblob("foot", m["beak"], (x, 0.05, 0.02), (0.05, 0.07, 0.015), lumps=0.0, subdiv=0, segments=6))
+    head = [lcap("neck", m["goose_w"], (0, 0.22, 0.45), (0, 0.3, 0.75), 0.06, subdiv=0),
+            lblob("headb", m["goose_w"], (0, 0.33, 0.78), (0.07, 0.1, 0.07), lumps=0.0, subdiv=0, segments=10),
+            lblob("beak", m["beak"], (0, 0.45, 0.76), (0.035, 0.07, 0.03), lumps=0.0, subdiv=0, segments=8)]
+    head += _eyes(m, 0, 0.38, 0.81, 0.05, r=0.018)
+    return build("goose", o, children={"head": ((0, 0.22, 0.45), head)}, seed=81, sag=0.0)
+
+
+def cow2(m):
+    rnd = clay.seeded(82)
+    o = [lblob("body", m["cow_w"], (0, 0, 1.15), (0.55, 1.0, 0.5), lumps=0.04, subdiv=0, segments=16, seed=82),
+         lblob("udder", m["pink"], (0, -0.35, 0.68), (0.18, 0.16, 0.12), lumps=0.0, subdiv=0, segments=8),
+         lcap("tail", m["cow_w"], (0, -1.0, 1.4), (0.05, -1.1, 0.7), 0.03, subdiv=0)]
+    for _ in range(5):
+        o.append(lblob("patch", m["cow_patch"], (rnd.choice([-0.5, 0.5]) * rnd.uniform(0.7, 1.0), rnd.uniform(-0.7, 0.7), rnd.uniform(1.0, 1.4)),
+                      (0.08, 0.3, 0.22), lumps=0.02, subdiv=0, segments=8))
+    for x in (-0.3, 0.3):
+        for y in (-0.65, 0.65):
+            o.append(lcap("leg", m["cow_w"], (x, y, 0.85), (x, y, 0.1), 0.1, subdiv=0))
+            o.append(lblob("hoof", m["cow_patch"], (x, y + 0.02, 0.06), (0.1, 0.12, 0.07), lumps=0.0, subdiv=0, segments=6))
+    head = [lblob("head", m["cow_w"], (0, 1.2, 1.35), (0.24, 0.35, 0.26), lumps=0.02, subdiv=0, segments=12),
+            lblob("muzzle", m["pink"], (0, 1.5, 1.22), (0.2, 0.14, 0.14), lumps=0.0, subdiv=0, segments=10)]
+    head += _eyes(m, 0, 1.38, 1.48, 0.14, r=0.045)
+    for s in (-1, 1):
+        head.append(cone("horn", m["horn"], (s * 0.2, 1.05, 1.62), 0.05, 0.015, 0.2, rot=(0, s * 0.6, 0), subdiv=0))
+        head.append(lblob("ear", m["cow_w"], (s * 0.3, 1.05, 1.45), (0.13, 0.05, 0.06), lumps=0.0, subdiv=0, segments=6))
+        head.append(lblob("nostril", m["cow_patch"], (s * 0.07, 1.63, 1.22), (0.025, 0.01, 0.02), lumps=0.0, subdiv=0, segments=6))
+    return build("cow2", o, children={"head": ((0, 0.9, 1.35), head)}, seed=82, sag=0.0)
+
+
+def horse(m):
+    o = [lblob("body", m["horse"], (0, 0, 1.35), (0.42, 1.0, 0.45), lumps=0.03, subdiv=0, segments=16, seed=83),
+         lcap("tail", m["mane"], (0, -1.0, 1.55), (0, -1.25, 0.8), 0.08, subdiv=0)]
+    for x in (-0.22, 0.22):
+        for y in (-0.7, 0.7):
+            o.append(lcap("leg", m["horse"], (x, y, 1.1), (x, y, 0.1), 0.08, subdiv=0))
+            o.append(lblob("hoof", m["mane"], (x, y, 0.06), (0.09, 0.1, 0.07), lumps=0.0, subdiv=0, segments=6))
+    head = [lcap("neck", m["horse"], (0, 0.85, 1.6), (0, 1.15, 2.15), 0.2, subdiv=0),
+            lblob("headh", m["horse"], (0, 1.35, 2.1), (0.15, 0.42, 0.18), rot=(-0.5, 0, 0), lumps=0.02, subdiv=0, segments=12),
+            lblob("mane", m["mane"], (0, 0.95, 1.95), (0.06, 0.35, 0.25), rot=(-0.6, 0, 0), lumps=0.03, subdiv=0, segments=8),
+            lblob("blaze", m["flag_white"], (0, 1.62, 2.02), (0.06, 0.12, 0.05), rot=(-0.5, 0, 0), lumps=0.0, subdiv=0, segments=6)]
+    head += _eyes(m, 0, 1.42, 2.22, 0.13, r=0.04)
+    for s in (-1, 1):
+        head.append(cone("ear", m["horse"], (s * 0.08, 1.15, 2.38), 0.05, 0.01, 0.15, subdiv=0))
+    return build("horse", o, children={"head": ((0, 0.85, 1.6), head)}, seed=83, sag=0.0)
+
+
+def sheepdog(m):
+    o = [lblob("body", m["dog_b"], (0, 0, 0.45), (0.2, 0.42, 0.2), lumps=0.03, subdiv=0, segments=12),
+         lblob("chest", m["dog_w"], (0, 0.3, 0.42), (0.16, 0.12, 0.17), lumps=0.02, subdiv=0, segments=10),
+         lcap("tail", m["dog_b"], (0, -0.4, 0.5), (0, -0.65, 0.35), 0.05, subdiv=0)]
+    for x in (-0.1, 0.1):
+        for y in (-0.28, 0.28):
+            o.append(lcap("leg", m["dog_w"] if y > 0 else m["dog_b"], (x, y, 0.35), (x, y, 0.03), 0.045, subdiv=0))
+    head = [lblob("headd", m["dog_b"], (0, 0.48, 0.68), (0.14, 0.16, 0.13), lumps=0.02, subdiv=0, segments=10),
+            lblob("snout", m["dog_w"], (0, 0.62, 0.64), (0.07, 0.1, 0.06), lumps=0.0, subdiv=0, segments=8),
+            lblob("nosetip", m["black"], (0, 0.71, 0.66), (0.03, 0.02, 0.025), lumps=0.0, subdiv=0, segments=6)]
+    head += _eyes(m, 0, 0.6, 0.73, 0.06, r=0.025)
+    for s in (-1, 1):
+        head.append(lblob("ear", m["dog_b"], (s * 0.1, 0.44, 0.8), (0.04, 0.06, 0.08), rot=(0, s * 0.5, 0), lumps=0.0, subdiv=0, segments=6))
+    return build("sheepdog", o, children={"head": ((0, 0.35, 0.6), head)}, seed=84, sag=0.0)
+
+
+def bird(m):   # a small dark bird for flocks; wings flap
+    o = [lblob("body", m["bird"], (0, 0, 0), (0.07, 0.14, 0.07), lumps=0.0, subdiv=0, segments=8),
+         lblob("beak", m["beak"], (0, 0.15, 0), (0.02, 0.04, 0.015), lumps=0.0, subdiv=0, segments=6)]
+    kids = {}
+    for s, nm in ((-1, "wing_l"), (1, "wing_r")):
+        kids[nm] = ((s * 0.05, 0, 0), [lblob(nm, m["bird"], (s * 0.18, -0.02, 0), (0.15, 0.07, 0.015), lumps=0.0, subdiv=0, segments=8)])
+    return build("bird", o, children=kids, seed=85, sag=0.0, lumps=0.0, ao=False)
+
+
+# --- plants for scatter (one mesh each, a few hundred triangles at most) ----------------------------
+
+def _plant(name, o, seed):
+    return build(name, o, seed=seed, sag=0.0, lumps=0.004, ao=False)
+
+
+def flower_a(m):   # a daisy-like flower
+    o = [stick("stem", m["stem"], (0, 0, 0), (0.02, 0, 0.32), 0.012),
+         tiny("petals", m["fl_white"], (0.02, 0, 0.33), (0.07, 0.07, 0.015)),
+         tiny("centre", m["fl_yellow"], (0.02, 0, 0.345), (0.025, 0.025, 0.015)),
+         tiny("leaf", m["leaf"], (0.03, 0.02, 0.06), (0.06, 0.02, 0.02), rot=(0, 0.4, 0.3))]
+    return _plant("flower_a", o, 90)
+
+
+def flower_b(m):   # a red cup flower pair
+    o = []
+    for i, (x, h) in enumerate([(0, 0.38), (0.08, 0.3)]):
+        o.append(stick("stem", m["stem"], (x, 0, 0), (x, 0.01, h), 0.012))
+        o.append(cone("cup", m["fl_red"], (x, 0.01, h + 0.03), 0.025, 0.05, 0.07, subdiv=0, segments=5))
+    o.append(tiny("leaf", m["leaf2"], (0.04, 0, 0.05), (0.07, 0.03, 0.02)))
+    return _plant("flower_b", o, 91)
+
+
+def flower_c(m):   # a tall purple spike
+    o = [stick("stem", m["stem"], (0, 0, 0), (0, 0, 0.55), 0.015)]
+    for i in range(5):
+        o.append(pblob("bell", m["fl_purple"], (0.02 * (i % 2), 0.02, 0.3 + i * 0.06), (0.035, 0.035, 0.03), lumps=0.0, subdiv=0, segments=6))
+    return _plant("flower_c", o, 92)
+
+
+def clover(m):
+    o = []
+    for i in range(3):
+        a = i * 2.1
+        o.append(pblob("leaflet", m["leaf2"], (math.cos(a) * 0.04, math.sin(a) * 0.04, 0.06), (0.04, 0.04, 0.008), lumps=0.0, subdiv=0, segments=6))
+    o.append(tiny("bloom", m["fl_pink"], (0.05, -0.03, 0.1), (0.025, 0.025, 0.03)))
+    o.append(stick("stem", m["stem"], (0, 0, 0), (0, 0, 0.06), 0.006))
+    return _plant("clover", o, 93)
+
+
+def dandelion(m):
+    o = [stick("stem", m["stem"], (0, 0, 0), (0.01, 0, 0.22), 0.008),
+         tiny("head", m["fl_yellow"], (0.01, 0, 0.23), (0.04, 0.04, 0.025))]
+    for i in range(3):
+        a = i * 2.1
+        o.append(pblob("leaf", m["leaf"], (math.cos(a) * 0.07, math.sin(a) * 0.07, 0.015), (0.08, 0.025, 0.008), rot=(0, 0, a),
+                      lumps=0.0, subdiv=0, segments=6))
+    return _plant("dandelion", o, 94)
+
+
+def nettle(m):
+    o = [stick("stem", m["stem"], (0, 0, 0), (0, 0, 0.6), 0.014)]
+    for i in range(4):
+        a = i * 1.6
+        o.append(pblob("leaf", m["leaf"], (math.cos(a) * 0.07, math.sin(a) * 0.07, 0.15 + i * 0.11), (0.08, 0.035, 0.01), rot=(0, 0.3, a),
+                      lumps=0.0, subdiv=0, segments=6))
+    return _plant("nettle", o, 95)
+
+
+def reeds(m):
+    rnd = clay.seeded(96)
+    o = []
+    for i in range(5):
+        x, y = rnd.uniform(-0.1, 0.1), rnd.uniform(-0.1, 0.1)
+        h = rnd.uniform(0.9, 1.4)
+        o.append(cone("blade", m["reed"], (x, y, h / 2), 0.025, 0.004, h, rot=(rnd.uniform(-0.1, 0.1), rnd.uniform(-0.1, 0.1), 0), subdiv=0))
+        if i % 2 == 0:
+            o.append(stick("bulrush", m["mane"], (x, y, h * 0.75), (x, y, h * 0.92), 0.022))
+    return _plant("reeds", o, 96)
+
+
+def corn_plant(m):
+    o = [cone("stalk", m["stem"], (0, 0, 0.9), 0.03, 0.015, 1.8, subdiv=0, segments=5),
+         cone("tassel", m["wheat"], (0, 0, 1.9), 0.02, 0.002, 0.25, subdiv=0, segments=5),
+         stick("cob", m["corn_y"], (0.04, 0, 0.9), (0.08, 0.04, 1.15), 0.035)]
+    for i in range(4):
+        a = i * 1.9
+        o.append(pblob("leaf", m["leaf2"], (math.cos(a) * 0.18, math.sin(a) * 0.18, 0.5 + i * 0.28), (0.22, 0.03, 0.008),
+                      rot=(0, -0.4, a), lumps=0.0, subdiv=0, segments=6))
+    return _plant("corn_plant", o, 97)
+
+
+def cabbage(m):
+    o = [tiny("heart", m["cabbage"], (0, 0, 0.14), (0.13, 0.13, 0.12))]
+    for i in range(5):
+        a = i * 1.26
+        o.append(pblob("outer", m["leaf2"], (math.cos(a) * 0.12, math.sin(a) * 0.12, 0.09), (0.13, 0.08, 0.03), rot=(0.5, 0, a + 1.57),
+                      lumps=0.0, subdiv=0, segments=6))
+    return _plant("cabbage", o, 98)
+
+
+def wheat_tuft(m):
+    rnd = clay.seeded(99)
+    o = []
+    for i in range(6):
+        x, y = rnd.uniform(-0.08, 0.08), rnd.uniform(-0.08, 0.08)
+        h = rnd.uniform(0.6, 0.8)
+        o.append(stick("stalk", m["wheat"], (x, y, 0), (x * 1.5, y * 1.5, h), 0.006))
+        o.append(tiny("ear", m["wheat"], (x * 1.5, y * 1.5, h + 0.05), (0.018, 0.018, 0.06)))
+    return _plant("wheat_tuft", o, 99)
+
+
+def apple_tree2(m):
+    rnd = clay.seeded(100)
+    o = [cone("trunk", m["trunk"], (0, 0, 1.0), 0.22, 0.14, 2.0, subdiv=0)]
+    for a in (0.5, 2.6, 4.4):
+        o.append(capsule("branch", m["trunk"], (0, 0, 1.7), (math.cos(a) * 0.8, math.sin(a) * 0.8, 2.5), 0.08, subdiv=0))
+    for _ in range(8):
+        o.append(blob("leaves", m[rnd.choice(["canopy", "canopy2"])], (rnd.uniform(-1.0, 1.0), rnd.uniform(-1.0, 1.0), rnd.uniform(2.4, 3.3)),
+                      (rnd.uniform(0.7, 1.0),) * 2 + (rnd.uniform(0.5, 0.7),), lumps=0.06, subdiv=0, segments=10, seed=_))
+    for _ in range(10):
+        a, r = rnd.uniform(0, 6.28), rnd.uniform(0.9, 1.4)
+        o.append(blob("apple", m["fl_red"], (math.cos(a) * r, math.sin(a) * r, rnd.uniform(2.2, 3.2)), (0.07, 0.07, 0.07),
+                      lumps=0.0, subdiv=0, segments=6))
+    return build("apple_tree2", o, seed=100, sag=0.0, lumps=0.02)
+
+
+def bush(m):
+    rnd = clay.seeded(101)
+    o = []
+    for _ in range(6):
+        o.append(blob("bush", m[rnd.choice(["canopy", "canopy2", "leaf"])], (rnd.uniform(-0.5, 0.5), rnd.uniform(-0.5, 0.5), rnd.uniform(0.3, 0.6)),
+                      (rnd.uniform(0.4, 0.6),) * 2 + (rnd.uniform(0.35, 0.5),), lumps=0.05, subdiv=0, segments=10, seed=_))
+    for _ in range(5):
+        o.append(blob("berry", m["fl_white"], (rnd.uniform(-0.6, 0.6), rnd.uniform(-0.6, 0.6), rnd.uniform(0.5, 0.9)), (0.05, 0.05, 0.05),
+                      lumps=0.0, subdiv=0, segments=6))
+    return build("bush", o, seed=101, sag=0.0, lumps=0.02)
+
+
+# --- distant scenery (seen 120 m+ away: cheap, colourful, readable) ----------------------------------
+
+def hill_card(m):
+    """A 60 x 20 m hill of patchwork fields with darker hedgerow lines, curved a little toward the track (+y)."""
+    import bmesh
+    nx, ny = 30, 10
+    bm = bmesh.new()
+    verts = []
+    for j in range(ny + 1):
+        row = []
+        for i in range(nx + 1):
+            u, v = i / nx, j / ny
+            x = (u - 0.5) * 60
+            y = -v * 30 + 0.012 * x * x   # bows toward +y at the middle
+            z = 20 * math.sin(v * math.pi * 0.5) * (0.65 + 0.35 * math.sin(u * math.pi)) + 3 * math.sin(u * 7.0 + v * 3)
+            row.append(bm.verts.new((x, y, z)))
+        verts.append(row)
+    slots = ["far_a", "far_b", "far_c", "far_d", "far_hedge"]
+    for j in range(ny):
+        for i in range(nx):
+            f = bm.faces.new([verts[j][i], verts[j + 1][i], verts[j + 1][i + 1], verts[j][i + 1]])
+            fi, fj = i // 4, j // 3
+            hedge = i % 4 == 3 or j % 3 == 2
+            f.material_index = 4 if hedge else (fi * 3 + fj * 2) % 4
+    me = bpy.data.meshes.new("hill_card")
+    bm.to_mesh(me)
+    bm.free()
+    obj = bpy.data.objects.new("hill_card", me)
+    bpy.context.collection.objects.link(obj)
+    for sl in slots:
+        obj.data.materials.append(m[sl])
+    for p in obj.data.polygons:
+        p.use_smooth = True
+    o = [obj]
+    rnd = clay.seeded(110)
+    for _ in range(14):   # a few round trees along the hedges
+        i, j = rnd.randrange(0, nx // 4) * 4 + 3, rnd.randrange(1, ny)
+        p = verts_pos = None
+        x = (i / nx - 0.5) * 60
+        v = j / ny
+        y = -v * 30 + 0.012 * x * x
+        z = 20 * math.sin(v * math.pi * 0.5) * (0.65 + 0.35 * math.sin(i / nx * math.pi)) + 3 * math.sin(i / nx * 7.0 + v * 3)
+        o.append(blob("tree", m["far_wood"], (x, y, z + 1.6), (1.6, 1.6, 1.8), lumps=0.0, subdiv=0, segments=8))
+    return build("hill_card", o, seed=110, sag=0.0, lumps=0.0, ao=False)
+
+
+def village_far(m):
+    rnd = clay.seeded(111)
+    o = []
+    for i in range(9):
+        x = -18 + i * 4.3 + rnd.uniform(-0.8, 0.8)
+        y = rnd.uniform(-3, 3)
+        w, d, h = rnd.uniform(3, 5), rnd.uniform(3, 4), rnd.uniform(3, 5)
+        o.append(slab("house", m["far_wall"], (x, y, h / 2), (w, d, h), seg=5, bevel=0.0))
+        o.append(prism("roof", m[rnd.choice(["far_roof", "far_slate"])], (x, y, h), d + 0.4, w + 0.4, 2.2, rot=(0, 0, math.pi / 2)))
+    for _ in range(6):
+        o.append(blob("tree", m["far_wood"], (rnd.uniform(-20, 20), rnd.uniform(-6, -3), 3), (2.2, 2.2, 3), lumps=0.0, subdiv=0, segments=8))
+    return build("village_far", o, seed=111, sag=0.0, lumps=0.0, ao=False)
+
+
+def wood_edge(m):   # a 30 m line of woodland
+    rnd = clay.seeded(112)
+    o = []
+    for i in range(16):
+        x = -15 + i * 2 + rnd.uniform(-0.5, 0.5)
+        h = rnd.uniform(6, 10)
+        o.append(slab("trunk", m["trunk"], (x, 0, h * 0.25), (0.5, 0.5, h * 0.5), seg=5, bevel=0.0))
+        o.append(blob("crown", m[rnd.choice(["far_wood", "far_hedge", "canopy"])], (x, rnd.uniform(-1, 1), h * 0.65),
+                      (2.6, 2.6, h * 0.4), lumps=0.0, subdiv=0, segments=8))
+    return build("wood_edge", o, seed=112, sag=0.0, lumps=0.0, ao=False)
+
+
+def church_far(m):
+    o = [slab("nave", m["far_wall"], (0, -4, 3), (6, 10, 6), seg=6, bevel=0.0),
+         prism("roof", m["far_slate"], (0, -4, 6), 6.4, 10.4, 3.5),
+         slab("tower", m["far_wall"], (0, 2.5, 6), (4, 4, 12), seg=6, bevel=0.0),
+         cone("spire", m["far_slate"], (0, 2.5, 16), 2.8, 0.05, 8, subdiv=0)]
+    o[1].rotation_euler = (0, 0, 0)
+    return build("church_far", o, seed=113, sag=0.0, lumps=0.0, ao=False)
+
+
 MODELS = {
     "farmhouse2": farmhouse2, "cottage_a": cottage_a, "cottage_b": cottage_b, "cottage_c": cottage_c,
     "pub": pub, "chapel": chapel, "shop": shop, "greenhouse": greenhouse, "coop": coop, "silo": silo,
@@ -847,6 +1305,13 @@ MODELS = {
     "letterbox": letterbox, "scarecrow": scarecrow, "gate2": gate2, "wall_stone": wall_stone, "hedge": hedge,
     "bunting": bunting, "notice_board": notice_board, "band_stand": band_stand, "hay_stand": hay_stand,
     "jetty": jetty, "rowing_boat": rowing_boat, "water_mill": water_mill, "trough": trough, "muck_heap": muck_heap,
+    "farmer_fork": farmer_fork, "farmer_bucket": farmer_bucket, "farmer_driver": farmer_driver,
+    "person_a": person_a, "person_b": person_b, "person_c": person_c, "person_d": person_d,
+    "sheep": sheep, "goose": goose, "cow2": cow2, "horse": horse, "sheepdog": sheepdog, "bird": bird,
+    "flower_a": flower_a, "flower_b": flower_b, "flower_c": flower_c, "clover": clover, "dandelion": dandelion,
+    "nettle": nettle, "reeds": reeds, "corn_plant": corn_plant, "cabbage": cabbage, "wheat_tuft": wheat_tuft,
+    "apple_tree2": apple_tree2, "bush": bush,
+    "hill_card": hill_card, "village_far": village_far, "wood_edge": wood_edge, "church_far": church_far,
 }
 
 

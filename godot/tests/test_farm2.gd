@@ -84,3 +84,53 @@ func test_props_load() -> void:
 	for n in [mill, lamp, tr]:
 		if n != null:
 			n.free()
+
+const PEOPLE := ["farmer_fork", "farmer_bucket", "farmer_driver", "person_a", "person_b", "person_c", "person_d"]
+const ANIMALS := ["sheep", "goose", "cow2", "horse", "sheepdog"]
+const PLANTS := ["flower_a", "flower_b", "flower_c", "clover", "dandelion", "nettle", "reeds", "corn_plant", "cabbage",
+	"wheat_tuft", "apple_tree2", "bush"]
+const SMALL_PLANTS := ["flower_a", "flower_b", "flower_c", "clover", "dandelion", "nettle", "reeds", "corn_plant", "cabbage", "wheat_tuft"]
+const DISTANT := ["hill_card", "village_far", "wood_edge", "church_far"]
+
+func test_life_models_load() -> void:
+	for n in PEOPLE + ANIMALS + PLANTS + DISTANT + ["bird"]:
+		T.ok(Models.exists(n), "%s exists" % n)
+	for n in PEOPLE:
+		var m := Models.make(n)
+		if m == null:
+			continue
+		T.ok(m.find_child("arm_l", true, false) != null and m.find_child("arm_r", true, false) != null, "%s has arms" % n)
+		if n.begins_with("person"):
+			T.ok(m.find_child("head", true, false) != null, "%s has a head" % n)
+			var shirt := false
+			for mi: MeshInstance3D in m.find_children("*", "MeshInstance3D", true, false):
+				for i in mi.mesh.get_surface_count():
+					if mi.get_active_material(i).resource_name == "cloth_shirt":
+						shirt = true
+			T.ok(shirt, "%s has a cloth_shirt to recolour" % n)
+		m.free()
+	for n in ANIMALS:
+		var m := Models.make(n)
+		if m != null:
+			T.ok(m.find_child("head", true, false) != null, "%s has a head" % n)
+			m.free()
+	var b := Models.make("bird")
+	T.ok(b != null and b.find_child("wing_l", true, false) != null and b.find_child("wing_r", true, false) != null, "bird has wings")
+	if b != null:
+		b.free()
+
+func test_plants_light() -> void:
+	for n in SMALL_PLANTS:
+		var m := Models.make(n)
+		if m == null:
+			continue
+		T.ok(tris(m) <= 300, "%s at most 300 triangles: %d" % [n, tris(m)])
+		m.free()
+
+func test_chickens_size() -> void:
+	var total := 0
+	var d := DirAccess.open("res://assets/models/chickens")
+	for f in d.get_files():
+		if f.ends_with(".glb"):
+			total += FileAccess.get_file_as_bytes("res://assets/models/chickens/" + f).size()
+	T.ok(total <= 2 * 1024 * 1024, "chickens total %d KB" % (total / 1024))

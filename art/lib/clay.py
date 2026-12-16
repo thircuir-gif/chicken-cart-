@@ -148,12 +148,12 @@ def _finish(obj, mat, name, subdiv=2, lumps=0.0, seed=0):
     return obj
 
 
-def blob(name, mat, loc, scale, rot=(0, 0, 0), lumps=0.015, seed=0, subdiv=1, segments=16):
+def blob(name, mat, loc, scale, rot=(0, 0, 0), lumps=0.015, seed=0, subdiv=1, segments=16, rings=None):
     """A soft ellipsoid of clay (tiny ones get fewer segments)."""
     if max(abs(c) for c in scale) < 0.06:
         segments = min(segments, 10)
     bm = bmesh.new()
-    bmesh.ops.create_uvsphere(bm, u_segments=segments, v_segments=max(8, segments // 2), radius=1.0)
+    bmesh.ops.create_uvsphere(bm, u_segments=segments, v_segments=rings or max(8, segments // 2), radius=1.0)
     me = bpy.data.meshes.new(name)
     bm.to_mesh(me)
     bm.free()
@@ -165,12 +165,12 @@ def blob(name, mat, loc, scale, rot=(0, 0, 0), lumps=0.015, seed=0, subdiv=1, se
     return _finish(obj, mat, name, subdiv, lumps, seed)
 
 
-def capsule(name, mat, a, b, radius, lumps=0.01, seed=0, subdiv=1):
+def capsule(name, mat, a, b, radius, lumps=0.01, seed=0, subdiv=1, segments=14, rings=10):
     """A rounded rod of clay from point a to point b."""
     a, b = Vector(a), Vector(b)
     d = b - a
     bm = bmesh.new()
-    bmesh.ops.create_uvsphere(bm, u_segments=14, v_segments=10, radius=1.0)
+    bmesh.ops.create_uvsphere(bm, u_segments=segments, v_segments=rings, radius=1.0)
     half = d.length * 0.5
     for v in bm.verts:
         v.co.x *= radius
@@ -224,9 +224,9 @@ def cylinder(name, mat, loc, radius, depth, axis="X", lumps=0.0, seed=0, subdiv=
     return _finish(obj, mat, name, subdiv, lumps, seed)
 
 
-def cone(name, mat, loc, r1, r2, depth, rot=(0, 0, 0), lumps=0.0, seed=0, subdiv=1):
+def cone(name, mat, loc, r1, r2, depth, rot=(0, 0, 0), lumps=0.0, seed=0, subdiv=1, segments=14):
     bm = bmesh.new()
-    bmesh.ops.create_cone(bm, cap_ends=True, segments=14, radius1=r1, radius2=r2, depth=depth)
+    bmesh.ops.create_cone(bm, cap_ends=True, segments=segments, radius1=r1, radius2=r2, depth=depth)
     me = bpy.data.meshes.new(name)
     bm.to_mesh(me)
     bm.free()

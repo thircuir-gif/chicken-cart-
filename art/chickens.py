@@ -153,6 +153,10 @@ def build_chicken(cid, spec):
             o.select_set(True)
             for m in list(o.modifiers):
                 bpy.ops.object.modifier_apply(modifier=m.name)
+            if len(o.data.vertices) > LIGHTER_ABOVE:   # keep the download small: thin out the big parts only
+                dec = o.modifiers.new("Lighter", "DECIMATE")
+                dec.ratio = LIGHTER_RATIO
+                bpy.ops.object.modifier_apply(modifier=dec.name)
             o.select_set(False)
             vg = o.vertex_groups.new(name=bone)
             vg.add(list(range(len(o.data.vertices))), 1.0, "REPLACE")
@@ -226,6 +230,10 @@ def _animate(arm, big):
                 "wing_l" if sgn > 0 else "wing_r": {"rot": (0.5, 0, 0)}}
         _action(arm, name, [(1, pose), (12, pose)])
     arm.animation_data.action = bpy.data.actions["idle"]
+
+
+LIGHTER_ABOVE = 250
+LIGHTER_RATIO = 0.33
 
 
 def main(only=None):
