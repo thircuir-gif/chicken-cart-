@@ -36,8 +36,7 @@ func _initialize() -> void:
 	var pm := PlaneMesh.new()
 	pm.size = Vector2(60, 60)
 	ground.mesh = pm
-	ground.material_override = ClayLook.clay_of(null)
-	(ground.material_override as StandardMaterial3D).albedo_color = Color(0.55, 0.68, 0.35)
+	ground.material_override = ClayLook.make(Color(0.55, 0.68, 0.35))
 	root.add_child(ground)
 	for i in ROSTER.size():
 		var holder := Node3D.new()

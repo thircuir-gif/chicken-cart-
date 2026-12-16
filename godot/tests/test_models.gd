@@ -97,6 +97,6 @@ func test_kart_visual_recolours_spins_and_animates() -> void:
 	await H.steps(tree, 2)
 	T.eq(vis.current_action(), &"celebrate", "race can make it celebrate")
 	for m: MeshInstance3D in vis.find_children("*", "MeshInstance3D", true, false):
-		var mat := m.get_active_material(0) as StandardMaterial3D
-		T.ok(mat != null and mat.normal_enabled and mat.uv1_triplanar, "%s has the clay normal map" % m.name)
+		var mat := m.get_active_material(0) as ShaderMaterial
+		T.ok(mat != null and mat.get_shader_parameter("detail") != null, "%s has the clay shader" % m.name)
 		break

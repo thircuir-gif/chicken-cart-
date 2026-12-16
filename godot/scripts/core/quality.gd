@@ -24,6 +24,37 @@ static func particles(n: int, q := -1) -> int:
 		q = current()
 	return maxi(1, [n / 4, n / 2, n][q])
 
+static func _q(q: int) -> int:
+	return current() if q < 0 else q
+
+## Grass/flower/crop density multiplier.
+static func grass_density(q := -1) -> float:
+	return [0.25, 0.5, 1.0][_q(q)]
+
+## Metres out to which grass, flowers and crops are drawn.
+static func grass_range(q := -1) -> float:
+	return [25.0, 45.0, 70.0][_q(q)]
+
+## People in all the crowds together.
+static func crowd(q := -1) -> int:
+	return [8, 20, 40][_q(q)]
+
+## Detail texture size in pixels.
+static func texture_size(q := -1) -> int:
+	return [256, 512, 512][_q(q)]
+
+## Height haze over the distance.
+static func haze(q := -1) -> bool:
+	return _q(q) >= MEDIUM
+
+## Dust in the air and light beams in the barn.
+static func beams(q := -1) -> bool:
+	return _q(q) == HIGH
+
+## Props tagged with a minimum level above this are skipped.
+static func props(q := -1) -> int:
+	return _q(q)
+
 static func shadows(q := -1) -> bool:
 	if q < 0:
 		q = current()

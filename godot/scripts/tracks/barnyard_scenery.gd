@@ -18,12 +18,10 @@ class Ctx:
 		var p := t.path.point_at(d, lateral)
 		p.y = ground(p.x, p.z)
 		return p
-	func mat(c: Color) -> StandardMaterial3D:
-		var key := c.to_html()
+	func mat(c: Color, kind := ClayLook.Kind.CLAY) -> ShaderMaterial:
+		var key := "%s/%d" % [c.to_html(), kind]
 		if not mats.has(key):
-			var m: StandardMaterial3D = ClayLook.clay_of(null).duplicate()
-			m.albedo_color = c
-			mats[key] = m
+			mats[key] = ClayLook.make(c, kind)
 		return mats[key]
 
 static func build(t: Barnyard) -> Node3D:
@@ -235,9 +233,7 @@ static func _barn(c: Ctx) -> void:
 		st.generate_normals()
 		var mi := MeshInstance3D.new()
 		mi.mesh = st.commit()
-		var m: StandardMaterial3D = c.mat(red).duplicate()
-		m.cull_mode = BaseMaterial3D.CULL_DISABLED
-		mi.material_override = m
+		mi.material_override = ClayLook.two_sided(c.mat(red, ClayLook.Kind.WOOD))
 		barn.add_child(mi)
 	# warm lamps inside
 	for a: float in [18.0, 50.0, 85.0]:

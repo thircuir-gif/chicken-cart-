@@ -18,7 +18,7 @@ var wheels := {}           # name -> Node3D
 var override_action := &""  # set by the race: celebrate / sulk at the end
 var _wheel_rest := {}       # name -> Basis
 var _roll := 0.0
-var _paint: StandardMaterial3D
+var _paint: ShaderMaterial
 var _action := &""
 
 func setup(char_id: StringName, weight: StringName) -> void:
@@ -30,11 +30,10 @@ func setup(char_id: StringName, weight: StringName) -> void:
 	_paint = null
 	for m: MeshInstance3D in kart_model.find_children("*", "MeshInstance3D", true, false):
 		for i in m.mesh.get_surface_count():
-			var mat := m.get_surface_override_material(i) as StandardMaterial3D
+			var mat := m.get_surface_override_material(i) as ShaderMaterial
 			if mat != null and mat.resource_name == "Paint":
 				if _paint == null:
-					_paint = mat.duplicate()
-					_paint.albedo_color = PAINT.get(char_id, Color("d0623a"))
+					_paint = ClayLook.tint(mat, PAINT.get(char_id, Color("d0623a")))
 				m.set_surface_override_material(i, _paint)
 	seat = kart_model.find_child("Seat", true, false)
 	wheels.clear()
@@ -53,7 +52,7 @@ func setup(char_id: StringName, weight: StringName) -> void:
 	_play(&"idle")
 
 func paint_color() -> Color:
-	return _paint.albedo_color if _paint != null else Color.BLACK
+	return ClayLook.color_of(_paint) if _paint != null else Color.BLACK
 
 func current_action() -> StringName:
 	return _action
