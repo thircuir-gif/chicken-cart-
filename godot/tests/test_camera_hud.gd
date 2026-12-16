@@ -185,3 +185,20 @@ func test_speed_lines_when_boosting() -> void:
 	await H.steps(tree, 3)
 	T.ok(hud.speed_lines.visible and hud.speed_lines.intensity > 0.5, "lines while boosting (%.2f)" % hud.speed_lines.intensity)
 	T.eq(hud.speed_lines.size, hud.size, "lines cover the player's screen")
+
+func test_item_icons() -> void:
+	for k in Items.KINDS:
+		var tex := Hud.icon_for(k)
+		T.ok(tex != null and tex.get_width() == 128, "%s has a 128 px picture" % k)
+	var rm := _oval_race()
+	var hud := Hud.make()
+	stage.add_child(hud)
+	hud.setup(rm, rm.racers[0])
+	await _go(rm)
+	rm.racers[0].item = &"corn"
+	rm.racers[0].item_count = 1
+	rm.item_got.emit(rm.racers[0], &"corn")
+	await H.steps(tree, 3)
+	T.ok(hud.item_icon.texture != null, "pictures roll by")
+	await H.steps(tree, 90)
+	T.eq(hud.item_icon.texture, Hud.icon_for(&"corn"), "lands on the corn picture")

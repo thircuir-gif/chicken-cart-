@@ -16,7 +16,8 @@ var touch_mode := false   # touch buttons fill the bottom corners: minimap moves
 var place_label: Label
 var lap_label: Label
 var item_panel: PanelContainer
-var item_label: Label
+var item_label: Label          # the item's name (hidden: the picture says it)
+var item_icon: TextureRect
 var item_count_label: Label
 var kernel_label: Label
 var countdown_label: Label
@@ -29,6 +30,15 @@ var speed_lines: SpeedLines
 var _roll_t := 0.0
 var _roll_flip := 0.0
 var _roll_text := ""
+var _roll_icon: Texture2D
+static var _icons := {}
+
+## The item's picture (128 px, from tools/make_item_icons.py).
+static func icon_for(item: StringName) -> Texture2D:
+	if not _icons.has(item):
+		var path := "res://assets/textures/items/%s.png" % item
+		_icons[item] = load(path) if ResourceLoader.exists(path) else null
+	return _icons[item]
 var _go_t := 0.0
 var _banner_key := ""
 var _banner_t := 0.0
@@ -61,7 +71,14 @@ func _ready() -> void:
 	var vb := VBoxContainer.new()
 	vb.alignment = BoxContainer.ALIGNMENT_CENTER
 	item_panel.add_child(vb)
+	item_icon = TextureRect.new()
+	item_icon.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
+	item_icon.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
+	item_icon.size_flags_vertical = Control.SIZE_EXPAND_FILL
+	item_icon.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	vb.add_child(item_icon)
 	item_label = Label.new()
+	item_label.visible = false
 	item_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	item_label.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
 	item_label.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
@@ -189,13 +206,17 @@ func _process(dt: float) -> void:
 		_roll_flip -= dt
 		if _roll_flip <= 0.0:
 			_roll_flip = 0.07 + 0.1 * (1.0 - _roll_t / ROLL_TIME)
-			_roll_text = I18n.t("item_" + String(Items.KINDS[randi() % Items.KINDS.size()]))
+			var k: StringName = Items.KINDS[randi() % Items.KINDS.size()]
+			_roll_text = I18n.t("item_" + String(k))
+			_roll_icon = icon_for(k)
 		item_label.text = _roll_text
+		item_icon.texture = _roll_icon
 		item_count_label.text = ""
 		item_panel.scale = Vector2.ONE * (1.0 + 0.06 * sin(_t * 40.0))
 	else:
 		item_panel.scale = Vector2.ONE
 		item_label.text = I18n.t("item_" + String(racer.item)) if racer.item != &"" else ""
+		item_icon.texture = icon_for(racer.item) if racer.item != &"" else null
 		item_count_label.text = "×%d" % racer.item_count if racer.item_count > 1 else ""
 	item_panel.pivot_offset = item_panel.size * 0.5
 	item_panel.modulate.a = 1.0 if (racer.item != &"" or _roll_t > 0.0) else 0.55
