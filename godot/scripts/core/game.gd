@@ -72,7 +72,7 @@ func _process(dt: float) -> void:
 	if _state_t > 0.0:
 		return
 	_state_t = 0.25
-	var st := {scene = scene_name(), paused = get_tree().paused, lang = String(I18n.lang)}
+	var st := {scene = scene_name(), paused = get_tree().paused, lang = String(I18n.lang), fps = Engine.get_frames_per_second(), quality = Quality.current()}
 	if screen is RaceScene and (screen as RaceScene).is_built():
 		var rs: RaceScene = screen
 		var k := rs.race.racers[0].kart

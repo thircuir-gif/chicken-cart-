@@ -9,7 +9,36 @@ grasshoppers — and eggs you really shouldn't break.
 
 Online: https://thircuir-gif.github.io/chicken-cart-/
 
-## Controls
+## Chicken Cart in Godot (preview)
+
+A new version made in the Godot game engine, with the Barnyard Run rebuilt from scratch: faster karts
+with real bumping, ten items, shortcuts, a pen gate that opens on lap 2, rain and the muck spreader on
+lap 2, a cow stampede on lap 3, and chickens, karts and the whole farm modelled in Blender.
+
+Play it: https://thircuir-gif.github.io/chicken-cart-/next/ (the old game stays at the address above
+until the new one is better).
+
+![Title](docs/screens/godot-title.png)
+![Racing into the barn](docs/screens/godot-race.png)
+![Two players](docs/screens/godot-2p.png)
+![On an iPhone, in Chinese](docs/screens/godot-touch-zh.png)
+
+**Keys.** One player: arrows or W A S D to drive, Shift to drift (hold through a bend, let go for a
+boost), Enter or Space for items, `.` or E to change the camera (chase, far, high, eyes), Esc to pause.
+Two players: player 1 uses the arrows, Right Shift, Enter, `/` (throw back) and `.`; player 2 uses
+W A S D, Left Shift, Space, Q and E. Gamepads work too (A gas, B brake, RB drift, X item, Y camera).
+On a phone, turn it sideways: steer on the left, gas, brake, drift and item on the right.
+
+**Open the project.** Install Godot 4.8 (https://godotengine.org), choose **Import**, and pick
+`godot/project.godot`. Press ▶ to play. The models are made by the Python scripts in `art/`, which
+also save `.blend` files you can open in Blender on a Mac — see `art/README.md`. Sounds and music are
+made by `tools/make_sounds.py`, the fonts by `tools/subset_font.py`.
+
+**Tests.** `godot/tests/run.sh` runs the game's tests without a window; after
+`tools/godot-export.sh`, `npm run e2e:godot` plays the web build in a browser (title to race to pause,
+and the iPhone touch controls).
+
+## Controls (the current game)
 
 | | Player 1 | Player 2 |
 |---|---|---|

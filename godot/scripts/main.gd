@@ -6,6 +6,10 @@ func _ready() -> void:
 	var quick := false
 	if OS.has_feature("web"):
 		quick = bool(JavaScriptBridge.eval("location.search.indexOf('quick') >= 0", true))
+	if OS.has_feature("web"):
+		var q := str(JavaScriptBridge.eval("(new URLSearchParams(location.search)).get('quality') || ''", true))
+		if q in ["0", "1", "2"]:
+			Quality.level = int(q)
 	if quick:
 		Game.start_race({players = 1, picks = [Prefs.pick(0)]})
 	else:

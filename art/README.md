@@ -7,6 +7,7 @@ Blender, and exported as a `.glb` into `godot/assets/models/`.
 |------|--------|--------------|-------------|
 | The six chickens (rigged, with actions `idle boost spin celebrate sulk steer_l steer_r`) | `chickens.py` | `blend/chickens/<name>.blend` | `godot/assets/models/chickens/<name>.glb` |
 | The three karts (light, medium, heavy) | `karts.py` | `blend/karts/<kind>.blend` | `godot/assets/models/karts/<kind>.glb` |
+| The farm: barn props, farmhouse, windmill, trees, fences, hay, tractor, muck spreader, animals, the farmer, items | `farm.py` | `blend/farm/<name>.blend` | `godot/assets/models/farm/<name>.glb` |
 | The thumbprint clay texture | `lib/clay.py` (`make_clay_normal`) | — | `godot/assets/textures/clay_normal.png` |
 
 ## Looking at a model on your Mac

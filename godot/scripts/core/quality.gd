@@ -36,7 +36,8 @@ static func apply(root: Node, q := -1) -> void:
 	for n in root.find_children("*", "DirectionalLight3D", true, false):
 		var l: DirectionalLight3D = n
 		l.shadow_enabled = shadows(q)
-		l.directional_shadow_max_distance = [60.0, 90.0, 140.0][q]
+		l.directional_shadow_max_distance = [60.0, 90.0, 120.0][q]
+		l.directional_shadow_mode = DirectionalLight3D.SHADOW_PARALLEL_2_SPLITS
 	for n in root.find_children("*", "OmniLight3D", true, false):
 		(n as OmniLight3D).shadow_enabled = false
 	for n in root.find_children("*", "WorldEnvironment", true, false):
