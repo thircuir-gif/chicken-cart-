@@ -172,6 +172,14 @@ func _build_barn_shell() -> void:
 	add_box.call(right, right + 0.6, -1.0, 13.0, 0.0, depth)
 	add_box.call(left - 0.6, left, -1.0, 13.0, 0.0, depth)
 	add_box.call(left, right, -1.0, 13.0, depth, depth + 0.6)
+	# invisible ceiling under the roof: keeps the high camera view inside the barn
+	var ceil_cs := CollisionShape3D.new()
+	var ceil_box := BoxShape3D.new()
+	ceil_box.size = Vector3(right - left, 0.4, depth)
+	ceil_cs.shape = ceil_box
+	ceil_cs.transform = Transform3D(fr.basis, fr.origin + r * (left + right) * 0.5 + f * depth * 0.5 + Vector3.UP * 12.6)
+	ceil_cs.name = "Ceiling"
+	body.add_child(ceil_cs)
 	add_child(body)
 
 # --- ground ----------------------------------------------------------------
