@@ -16,7 +16,30 @@ var system: Node
 
 const COLORS := {&"egg": Color(0.97, 0.94, 0.85), &"corn": Color(0.98, 0.8, 0.2), &"bees": Color(0.95, 0.75, 0.1), &"muck": Color(0.36, 0.24, 0.12), &"fox": Color(0.9, 0.55, 0.15)}
 
+const MODELS := {&"egg": ["egg", 1.4, 0.0], &"corn": ["corn_cob", 1.2, 0.15], &"fox": ["seed_box", 1.0, 0.35]}
+
 func _ready() -> void:
+	if MODELS.has(kind) and Models.exists(MODELS[kind][0]):
+		var spec: Array = MODELS[kind]
+		var m := Models.make(spec[0])
+		m.scale = Vector3.ONE * float(spec[1])
+		m.position.y = spec[2]
+		add_child(m)
+		if kind == &"fox":
+			var mask := Models.make("fox_mask")  # a careful eye can spot the fake
+			if mask != null:
+				mask.scale = Vector3.ONE * 0.45
+				mask.position = Vector3(0.0, 1.45, 0.0)
+				add_child(mask)
+		return
+	if kind == &"bees" and Models.exists("bee"):
+		for i in 6:
+			var b := Models.make("bee")
+			var a := i * TAU / 6.0
+			b.position = Vector3(cos(a) * 0.5, 1.0 + 0.25 * sin(a * 2.0), sin(a) * 0.5)
+			b.scale = Vector3.ONE * 1.6
+			add_child(b)
+		return
 	var mi := MeshInstance3D.new()
 	var mat := StandardMaterial3D.new()
 	mat.albedo_color = COLORS.get(kind, Color.WHITE)

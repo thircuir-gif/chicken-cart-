@@ -9,18 +9,13 @@ const MAX_KERNELS := 10
 class SeedBox extends Node3D:
 	var active := true
 	var timer := 0.0
-	var mesh: MeshInstance3D
+	var mesh: Node3D
 	func _ready() -> void:
 		add_to_group(&"seed_box")
-		mesh = MeshInstance3D.new()
-		var m := BoxMesh.new()
-		m.size = Vector3(1.1, 1.1, 1.1)
-		mesh.mesh = m
-		var mat := StandardMaterial3D.new()
-		mat.albedo_color = Color(0.95, 0.85, 0.35)
-		mesh.material_override = mat
-		mesh.position.y = 0.9
+		mesh = Node3D.new()
+		mesh.position.y = 0.35
 		add_child(mesh)
+		mesh.add_child(Models.make_or_box("seed_box", Vector3(1.1, 1.1, 1.1), Color(0.95, 0.85, 0.35)))
 	func _process(dt: float) -> void:
 		mesh.rotation.y += dt * 1.5
 		mesh.visible = active
@@ -29,20 +24,17 @@ class Kernel extends Node3D:
 	var active := true
 	var respawns := true
 	var timer := 0.0
-	var mesh: MeshInstance3D
+	var mesh: Node3D
 	func _ready() -> void:
-		mesh = MeshInstance3D.new()
-		var m := SphereMesh.new()
-		m.radius = 0.2
-		m.height = 0.32
-		mesh.mesh = m
-		var mat := StandardMaterial3D.new()
-		mat.albedo_color = Color(1.0, 0.82, 0.25)
-		mat.emission_enabled = true
-		mat.emission = Color(0.4, 0.3, 0.0)
-		mesh.material_override = mat
-		mesh.position.y = 0.5
+		mesh = Node3D.new()
+		mesh.position.y = 0.3
 		add_child(mesh)
+		var k := Models.make("kernel")
+		if k != null:
+			k.scale = Vector3(1.4, 1.4, 1.4)
+			mesh.add_child(k)
+		else:
+			mesh.add_child(TrackElement.box_mesh(Vector3(0.3, 0.3, 0.3), Color(1.0, 0.82, 0.25)))
 	func _process(dt: float) -> void:
 		mesh.rotation.y += dt * 3.0
 		mesh.visible = active

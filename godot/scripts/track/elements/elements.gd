@@ -9,11 +9,13 @@ class BoostPad extends TrackElement:
 	var length := 5.0
 	var width := 3.2
 	func _ready() -> void:
-		var mi := TrackElement.box_mesh(Vector3(width, 0.04, length), Color(1.0, 0.6, 0.15), 0.03)
-		var mat: StandardMaterial3D = mi.material_override
-		mat.emission_enabled = true
-		mat.emission = Color(0.6, 0.3, 0.0)
-		add_child(mi)
+		var arrows := Models.make("straw_arrows")
+		if arrows != null:
+			arrows.scale = Vector3(width / 2.6, 1.0, length / 3.8)
+			add_child(arrows)
+		else:
+			var mi := TrackElement.box_mesh(Vector3(width, 0.04, length), Color(1.0, 0.6, 0.15), 0.03)
+			add_child(mi)
 	func race_step(dt: float, race: Node) -> void:
 		tick_cool(dt)
 		for r: Racer in race.racers:
@@ -31,7 +33,8 @@ class Breakable extends TrackElement:
 	var broken := 0.0
 	var mesh: Node3D
 	func _ready() -> void:
-		mesh = TrackElement.box_mesh(Vector3(1.6, 1.6, 1.6), Color(0.7, 0.5, 0.28))
+		mesh = Models.make_or_box("crate", Vector3(1.6, 1.6, 1.6), Color(0.7, 0.5, 0.28))
+		mesh.rotation.y = randf() * TAU
 		add_child(mesh)
 	func race_step(dt: float, race: Node) -> void:
 		if broken > 0.0:
@@ -79,8 +82,20 @@ class Swinger extends Mover:
 	func _ready() -> void:
 		hazard_name = "hook"
 		radius = 0.9
-		hook = TrackElement.box_mesh(Vector3(0.9, 0.9, 0.9), Color(0.85, 0.75, 0.4))
+		hook = Node3D.new()
 		add_child(hook)
+		var m := Models.make_or_box("hay_hook", Vector3(0.9, 0.9, 0.9), Color(0.85, 0.75, 0.4))
+		m.position.y = 0.4  # the hay bundle hangs at kart height
+		hook.add_child(m)
+		var rope := MeshInstance3D.new()
+		var cyl := CylinderMesh.new()
+		cyl.top_radius = 0.04
+		cyl.bottom_radius = 0.04
+		cyl.height = 10.0
+		rope.mesh = cyl
+		rope.material_override = ClayLook.clay_of(null)
+		rope.position.y = 1.4 + 5.0
+		hook.add_child(rope)
 	func race_step(dt: float, race: Node) -> void:
 		t += dt
 		var lat := sin(TAU * (t / period) + phase) * amplitude
@@ -110,7 +125,7 @@ class Tractor extends Mover:
 		cs.shape = box
 		cs.position.y = 1.2
 		body.add_child(cs)
-		body.add_child(TrackElement.box_mesh(Vector3(2.6, 2.4, 4.2), Color(0.85, 0.2, 0.12)))
+		body.add_child(Models.make_or_box("tractor", Vector3(2.6, 2.4, 4.2), Color(0.85, 0.2, 0.12)))
 		add_child(body)
 	## lateral position across the road at time t: -reach .. reach
 	func lateral_at(tt: float) -> float:
@@ -148,7 +163,7 @@ class Pig extends Mover:
 	func _ready() -> void:
 		hazard_name = "pig"
 		radius = 0.9
-		mesh = TrackElement.box_mesh(Vector3(0.9, 0.8, 1.4), Color(0.96, 0.66, 0.7))
+		mesh = Models.make_or_box("pig", Vector3(0.9, 0.8, 1.4), Color(0.96, 0.66, 0.7))
 		add_child(mesh)
 	func race_step(dt: float, race: Node) -> void:
 		t += dt
@@ -235,7 +250,10 @@ class Gate extends TrackElement:
 		cs.shape = box
 		cs.position.y = 0.8
 		body.add_child(cs)
-		body.add_child(TrackElement.box_mesh(Vector3(width, 1.6, 0.3), Color(0.9, 0.9, 0.85)))
+		var g := Models.make_or_box("garden_gate", Vector3(width, 1.6, 0.3), Color(0.9, 0.9, 0.85))
+		if g.name == "garden_gate":
+			g.scale.x = width / 6.4
+		body.add_child(g)
 		add_child(body)
 	func open() -> void:
 		if is_open:
@@ -259,7 +277,7 @@ class Stampede extends Mover:
 	func begin() -> void:
 		t = 0.0
 		for i in 6:
-			var c := TrackElement.box_mesh(Vector3(1.2, 1.5, 2.2), Color(0.95, 0.95, 0.92))
+			var c := Models.make_or_box("cow", Vector3(1.2, 1.5, 2.2), Color(0.95, 0.95, 0.92))
 			add_child(c)
 			cows.append(c)
 			starts.append(i * 1.4)

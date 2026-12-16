@@ -11,6 +11,11 @@ var rain: Elements.Rain
 var stampede: Elements.Stampede
 var spreader_patches: Array = []
 var _offsets := PackedFloat32Array()
+## The barn shell's boxes [lat0, lat1, y0, y1, a0, a1] in the barn frame (see barn_frame), for the scenery.
+var barn_boxes: Array = []
+## The entrance fences [Vector2 a, Vector2 b, height] in the barn frame (x lateral, y along).
+var barn_fences: Array = []
+var scenery: Node3D
 
 func _init() -> void:
 	super._init()
@@ -132,6 +137,7 @@ func _build_barn_shell() -> void:
 	body.name = "BarnShell"
 	body.set_meta(&"surface", &"wall")
 	var add_box := func(lat0: float, lat1: float, y0: float, y1: float, a0: float, a1: float) -> void:
+		barn_boxes.append([lat0, lat1, y0, y1, a0, a1])
 		var cs := CollisionShape3D.new()
 		var box := BoxShape3D.new()
 		box.size = Vector3(absf(lat1 - lat0), y1 - y0, absf(a1 - a0))
@@ -148,6 +154,7 @@ func _build_barn_shell() -> void:
 	add_box.call(left - 0.5, loft_lat - door, loft_y - 0.2, 13.0, -0.6, 0.0)
 	# angled fences in front of the ground door: they steer karts that come in off-line through it
 	var seg := func(a: Vector2, b: Vector2, h: float) -> void:
+		barn_fences.append([a, b, h])
 		var cs := CollisionShape3D.new()
 		var box := BoxShape3D.new()
 		var len := a.distance_to(b)
@@ -195,6 +202,16 @@ func _build_terrain() -> void:
 	pond.water_y = mid.y - 1.6
 	add_element(pond, &"pond")
 	pond.position = Vector3(mid.x, pond.water_y, mid.z)
+
+## True on the raised barn lanes (ramp and loft), where there is no ground under the road.
+func is_elevated(d: float) -> bool:
+	return _between(fposmod(d, path.length), marks.rampStart, marks.loftDoor)
+
+## Dresses the track: barn walls and roof, farm buildings, trees, animals, sky and sun. Optional (tests skip it).
+func add_scenery() -> Node3D:
+	if scenery == null:
+		scenery = BarnyardScenery.build(self)
+	return scenery
 
 func _between(d: float, a: float, b: float) -> bool:
 	return (d >= a and d < b) if a <= b else (d >= a or d < b)

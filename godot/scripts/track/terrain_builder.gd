@@ -5,6 +5,8 @@ extends RefCounted
 
 ## sources: Array of {points: PackedVector3Array, widths: PackedFloat32Array (or width: float)}
 ## opts: cell (m), margin (m), falloff (m), pits: Array of {center: Vector3, radius, depth}
+const SHOULDER := 3.0
+
 static func build(sources: Array, opts := {}) -> Node3D:
 	var cell: float = opts.get("cell", 2.5)
 	var margin: float = opts.get("margin", 80.0)
@@ -26,12 +28,19 @@ static func build(sources: Array, opts := {}) -> Node3D:
 	road_h.resize(W * D)
 	var edge := PackedFloat32Array()   # half width of the nearest road
 	edge.resize(W * D)
+	var cap := PackedFloat32Array()    # no higher than any road whose edge or shoulder this point is on
+	cap.resize(W * D)
+	cap.fill(INF)
 	for s in sources:
 		var pts: PackedVector3Array = s.points
 		var widths: PackedFloat32Array = s.get("widths", PackedFloat32Array())
 		var step := maxi(1, int(1.5 / 0.5))
 		for i in range(0, pts.size(), step):
 			var p := pts[i]
+			var nx := pts[mini(i + 1, pts.size() - 1)] - pts[maxi(i - 1, 0)]
+			var tl := Vector2(nx.x, nx.z).length()
+			var tx := nx.x / tl if tl > 0.0 else 0.0
+			var tz := nx.z / tl if tl > 0.0 else 0.0
 			var hw: float = (widths[i] if widths.size() > i else s.get("width", 8.0)) * 0.5
 			var reach := hw + falloff
 			var cx0 := int(floor((p.x - reach - lo.x) / cell))
@@ -44,6 +53,10 @@ static func build(sources: Array, opts := {}) -> Node3D:
 					var wz := lo.y + cz * cell
 					var d := Vector2(wx - p.x, wz - p.z).length()
 					var k := cz * W + cx
+					var e0 := d - hw
+					# only samples straight across from this point (not further up or down the same road)
+					if e0 < SHOULDER and absf((wx - p.x) * tx + (wz - p.z) * tz) < 1.0:
+						cap[k] = minf(cap[k], p.y - (0.3 if e0 <= 0.0 else 0.12))
 					if d < best_d[k]:
 						best_d[k] = d
 						road_h[k] = p.y
@@ -67,14 +80,17 @@ static func build(sources: Array, opts := {}) -> Node3D:
 				var e := d - edge[k]
 				if e <= 0.0:
 					h = road_h[k] - 0.3
+				elif e < SHOULDER:
+					# a flat shoulder a grid cell wide, so the blend never pokes up through the road edge
+					h = road_h[k] - 0.12
 				else:
-					var f := smoothstep(0.0, falloff, e)
-					h = lerpf(road_h[k] - 0.05, base, f)
+					var f := smoothstep(0.0, falloff, e - SHOULDER)
+					h = lerpf(road_h[k] - 0.12, base, f)
 			for pit in opts.get("pits", []):
 				var pd := Vector2(wx - pit.center.x, wz - pit.center.z).length()
 				if pd < pit.radius:
 					h = minf(h, pit.center.y - pit.depth * (1.0 - smoothstep(pit.radius * 0.6, pit.radius, pd)))
-			heights[k] = h
+			heights[k] = minf(h, cap[k])
 	# mesh
 	var st := SurfaceTool.new()
 	st.begin(Mesh.PRIMITIVE_TRIANGLES)
