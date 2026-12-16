@@ -38,7 +38,7 @@ static func build(t: Barnyard, q := -1) -> Node3D:
 	c.life = Node3D.new()
 	c.life.name = "Life"
 	c.root.add_child(c.life)
-	_sky(c)
+	c.root.add_child(BarnyardAtmosphere.build(t, c.q))
 	_barn(c)
 	_buildings(c)
 	_trees(c)
@@ -133,6 +133,8 @@ static func place(c: Ctx, n: String, p: Vector3, yaw: float, radius: float, soli
 	m.set_meta(&"section", BarnyardSections.at(c.t, c.t.path.project(p).dist))
 	c.spots.append(Vector4(p.x, p.y, p.z, radius))
 	_draw_distance(m, radius)
+	if not Quality.shadows(c.q):
+		BlobShadow.attach(m, radius * 0.8)
 	if solid:
 		var body := StaticBody3D.new()
 		body.set_meta(&"surface", &"wall")
@@ -177,47 +179,6 @@ static func decorate(c: Ctx, n: String, p: Vector3, yaw: float) -> Node3D:
 static func _yaw_facing(from: Vector3, to: Vector3) -> float:
 	var d := to - from
 	return atan2(-d.x, -d.z)
-
-# --- sky, sun, fog --------------------------------------------------------------
-
-static func _sky(c: Ctx) -> void:
-	var env := WorldEnvironment.new()
-	env.name = "Sky"
-	var e := Environment.new()
-	var sky := Sky.new()
-	var sm := ProceduralSkyMaterial.new()
-	sm.sky_top_color = Color(0.26, 0.47, 0.8)
-	sm.sky_horizon_color = Color(0.95, 0.78, 0.6)
-	sm.sky_curve = 0.12
-	sm.ground_bottom_color = Color(0.36, 0.3, 0.22)
-	sm.ground_horizon_color = Color(0.86, 0.72, 0.55)
-	sm.sun_angle_max = 20.0
-	sky.sky_material = sm
-	e.background_mode = Environment.BG_SKY
-	e.sky = sky
-	e.ambient_light_source = Environment.AMBIENT_SOURCE_SKY
-	e.ambient_light_energy = 0.4
-	e.tonemap_mode = Environment.TONE_MAPPER_FILMIC
-	e.tonemap_exposure = 0.95
-	e.fog_enabled = true
-	e.fog_light_color = Color(0.96, 0.82, 0.66)
-	e.fog_density = 0.0007
-	e.fog_sky_affect = 0.2
-	e.glow_enabled = true
-	e.glow_intensity = 0.2
-	e.glow_bloom = 0.0
-	env.environment = e
-	c.root.add_child(env)
-	var sun := DirectionalLight3D.new()
-	sun.name = "Sun"
-	sun.light_color = Color(1.0, 0.83, 0.62)
-	sun.light_energy = 1.2
-	sun.shadow_enabled = true
-	sun.directional_shadow_max_distance = 140.0
-	sun.shadow_blur = 1.5
-	c.root.add_child(sun)
-	# low in the west-ish sky: elevation 22°, the light shining along its -Z
-	sun.basis = Basis.from_euler(Vector3(deg_to_rad(-22.0), deg_to_rad(215.0), 0.0))
 
 # --- the barn -----------------------------------------------------------------
 

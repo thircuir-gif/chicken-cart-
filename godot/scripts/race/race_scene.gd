@@ -123,6 +123,8 @@ func _build() -> void:
 			ph.visible = false
 		var fx := KartFx.attach(r.kart)
 		fx.set_feather_color((KartVisual.PAINT.get(r.char_id, Color.WHITE) as Color).lightened(0.5))
+		if not Quality.shadows():
+			BlobShadow.attach(r.kart, 1.1)
 		if r.human:
 			var pi := PlayerInput.new(r, r.player_index, n == 1)
 			pi.view_pressed.connect(_on_view.bind(r.player_index))

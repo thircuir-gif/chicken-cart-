@@ -12,6 +12,8 @@ var _sun_energy := 1.0
 var _ambient := 1.0
 var _fog := 0.0
 var _sky_top := Color()
+var _sky_horizon := Color()
+var _fog_color := Color()
 
 func _ready() -> void:
 	drops = CPUParticles3D.new()
@@ -52,12 +54,13 @@ func _find_lights() -> void:
 		_env = (n as WorldEnvironment).environment
 		if _env:
 			if not _env.has_meta(&"base"):
-				var sm := _env.sky.sky_material as ProceduralSkyMaterial if _env.sky else null
-				_env.set_meta(&"base", [_env.ambient_light_energy, _env.fog_density, sm.sky_top_color if sm else Color()])
+				_env.set_meta(&"base", [_env.ambient_light_energy, _env.fog_density, _sky_get(&"top_color"), _sky_get(&"horizon_color"), _env.fog_light_color])
 			var base: Array = _env.get_meta(&"base")
 			_ambient = base[0]
 			_fog = base[1]
 			_sky_top = base[2]
+			_sky_horizon = base[3]
+			_fog_color = base[4]
 		break
 
 func _process(_dt: float) -> void:
@@ -73,7 +76,26 @@ func _process(_dt: float) -> void:
 			_sun.light_energy = _sun_energy * (1.0 - 0.55 * want)
 		if _env:
 			_env.ambient_light_energy = _ambient * (1.0 - 0.3 * want)
-			_env.fog_density = _fog + 0.004 * want
-			var sky_mat := _env.sky.sky_material as ProceduralSkyMaterial if _env.sky else null
-			if sky_mat:
-				sky_mat.sky_top_color = _sky_top.lerp(Color(0.45, 0.5, 0.58), want * 0.8)
+			_env.fog_density = _fog + (0.004 if _env.fog_mode == Environment.FOG_MODE_EXPONENTIAL else 0.12) * want
+			_env.fog_light_color = _fog_color.lerp(Color(0.6, 0.63, 0.68), want * 0.7)
+			_sky_set(&"top_color", _sky_top.lerp(Color(0.45, 0.5, 0.58), want * 0.8))
+			_sky_set(&"horizon_color", _sky_horizon.lerp(Color(0.66, 0.68, 0.72), want * 0.8))
+
+## The sky's colours: the painted sky shader's uniforms, or a procedural sky's (top only).
+func _sky_get(n: StringName) -> Color:
+	var m: Material = _env.sky.sky_material if _env and _env.sky else null
+	if m is ShaderMaterial:
+		return (m as ShaderMaterial).get_shader_parameter(n)
+	if m is ProceduralSkyMaterial:
+		return (m as ProceduralSkyMaterial).sky_top_color if n == &"top_color" else (m as ProceduralSkyMaterial).sky_horizon_color
+	return Color()
+
+func _sky_set(n: StringName, c: Color) -> void:
+	var m: Material = _env.sky.sky_material if _env and _env.sky else null
+	if m is ShaderMaterial:
+		(m as ShaderMaterial).set_shader_parameter(n, c)
+	elif m is ProceduralSkyMaterial:
+		if n == &"top_color":
+			(m as ProceduralSkyMaterial).sky_top_color = c
+		else:
+			(m as ProceduralSkyMaterial).sky_horizon_color = c
