@@ -75,7 +75,7 @@ func _process(dt: float) -> void:
 	var st := {scene = scene_name(), paused = get_tree().paused, lang = String(I18n.lang), fps = Engine.get_frames_per_second(), quality = Quality.current()}
 	if screen is RaceScene and (screen as RaceScene).is_built():
 		var rs: RaceScene = screen
-		var k := rs.race.racers[0].kart
+		var k := rs.player_racer(0).kart
 		st.merge({state = int(rs.race.state), speed = snappedf(k.speed(), 0.01), steer = k.input.steer,
 			throttle = k.input.throttle, heading = snappedf(k.heading, 0.001), touch = rs.touch != null,
 			rotate = rs.touch != null and rs.touch.rotate_label.visible, results = rs.results.visible})

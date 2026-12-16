@@ -89,19 +89,22 @@ func _build() -> void:
 	for i in range(1, n):
 		viewports[i].world_3d = viewports[0].find_world_3d()
 	var picks: Array = setup.get("picks", [])
-	var entrants: Array[Dictionary] = []
+	var humans: Array[Dictionary] = []
 	var used: Array[StringName] = []
 	for i in n:
 		var p: Dictionary = picks[i] if i < picks.size() else Prefs.pick(i)
-		entrants.append({name = String(p.char_id), char_id = p.char_id, weight = p.get("weight", &"medium"), human = true,
+		humans.append({name = String(p.char_id), char_id = p.char_id, weight = p.get("weight", &"medium"), human = true,
 			player_index = i, difficulty = p.get("difficulty", &"hard")})
 		used.append(p.char_id)
+	var cpu_diff := cpu_difficulty(humans)
+	var cpus: Array[Dictionary] = []
 	for ch in CHICKENS:
-		if entrants.size() >= 6:
+		if humans.size() + cpus.size() >= 6:
 			break
 		if ch in used:
 			continue
-		entrants.append({name = String(ch), char_id = ch, weight = CPU_WEIGHT[ch], human = false, player_index = -1, difficulty = &"hard"})
+		cpus.append({name = String(ch), char_id = ch, weight = CPU_WEIGHT[ch], human = false, player_index = -1, difficulty = cpu_diff})
+	var entrants := order_entrants(humans, cpus)
 	race.setup(track, entrants)
 	var rng := RandomNumberGenerator.new()
 	rng.randomize()
@@ -124,10 +127,12 @@ func _build() -> void:
 			inputs.append(pi)
 			race.add_driver(pi)
 		else:
-			race.add_driver(AiDriver.new(r, track, rng.randf_range(0.78, 0.92), rng))
+			var ai := AiDriver.new(r, track, rng.randf_range(0.78, 0.92), rng)
+			ai.easy = r.difficulty == &"easy"
+			race.add_driver(ai)
 	var want_touch: bool = n == 1 and setup.get("touch", TouchControls.wanted())
 	for i in n:
-		var r: Racer = race.racers[i]
+		var r := player_racer(i)
 		var cam := CameraRig.new()
 		cam.name = "Camera"
 		viewports[i].add_child(cam)
@@ -220,3 +225,24 @@ func _exit_tree() -> void:
 	Sfx.detach_race()
 	if get_tree():
 		get_tree().paused = false
+
+## CPUs race on Easy when any human picked Easy.
+static func cpu_difficulty(picks: Array) -> StringName:
+	for p: Dictionary in picks:
+		if p.get("difficulty", &"hard") == &"easy":
+			return &"easy"
+	return &"hard"
+
+## Grid order: CPUs fill the front, humans start at the back.
+static func order_entrants(humans: Array[Dictionary], cpus: Array[Dictionary]) -> Array[Dictionary]:
+	var out: Array[Dictionary] = []
+	out.append_array(cpus)
+	out.append_array(humans)
+	return out
+
+## The racer driven by player `i` (0 or 1).
+func player_racer(i: int) -> Racer:
+	for r in race.racers:
+		if r.human and r.player_index == i:
+			return r
+	return null

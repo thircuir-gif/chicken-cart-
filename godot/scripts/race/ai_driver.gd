@@ -8,6 +8,8 @@ const LAT_ACCEL := 24.0   # m/s^2 the AI is willing to corner at
 var racer: Racer
 var track: Track
 var skill := 0.8
+## Easy CPUs: slower, no catch-up, fewer items, rarely throw back at a human right behind.
+var easy := false
 var rng: RandomNumberGenerator
 var _avoid := 0.0
 var _avoid_t := 0.0
@@ -28,6 +30,8 @@ func _init(r: Racer, t: Track, s: float, random: RandomNumberGenerator) -> void:
 	_start_press_at = rng.randf_range(0.1, 0.4) if rng.randf() < skill else rng.randf_range(0.6, 1.0)
 
 func _speed_mul(race: RaceManager) -> float:
+	if easy:
+		return lerpf(0.88, 0.92, skill)
 	var m := lerpf(0.94, 1.0, skill)
 	var humans := race.human_racers()
 	if not humans.is_empty():
@@ -207,9 +211,22 @@ func _use_items(dt: float, race: RaceManager) -> void:
 	_item_wait -= dt
 	if _item_wait > 0.0:
 		return
-	_item_wait = rng.randf_range(0.3, 1.2)
+	_item_wait = next_item_wait()
 	var want := Items.ai_choice(racer, race, rng)
+	if easy and want == &"back" and _human_close_behind(race) and rng.randf() >= 0.3:
+		want = &""
 	if want == &"forward":
 		racer.kart.input.item = true
 	elif want == &"back":
 		racer.kart.input.item_back = true
+
+## Seconds to wait before considering the next item use.
+func next_item_wait() -> float:
+	return rng.randf_range(1.5, 3.0) if easy else rng.randf_range(0.3, 1.2)
+
+func _human_close_behind(race: RaceManager) -> bool:
+	for h in race.human_racers():
+		var gap := racer.race_dist - h.race_dist
+		if gap > 0.0 and gap < 15.0:
+			return true
+	return false

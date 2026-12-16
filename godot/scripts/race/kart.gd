@@ -146,16 +146,18 @@ func hit(kind: StringName) -> bool:
 			got_hit.emit(&"shield")
 			return false
 	_end_drift(false)
+	if easy and kind == &"flip":
+		kind = &"spin"
 	match kind:
 		&"spin":
-			_spin = 1.0
-			_stun_total = 1.0
+			_spin = 0.6 if easy else 1.0
+			_stun_total = _spin
 		&"flip":
 			_flip = 1.5
 			_stun_total = 1.5
 			linear_velocity += Vector3.UP * 6.0
 		&"bump":
-			linear_velocity = linear_velocity * 0.55
+			linear_velocity = linear_velocity * (0.7 if easy else 0.55)
 	got_hit.emit(kind)
 	return true
 

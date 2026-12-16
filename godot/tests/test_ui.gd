@@ -82,9 +82,9 @@ func test_two_players_two_viewports() -> void:
 	T.ok(a.get_camera_3d() != null and b.get_camera_3d() != null and a.get_camera_3d() != b.get_camera_3d(), "a camera each")
 	T.near(float(a.size.x), float(b.size.x), 2.0, "side by side, same width")
 	T.eq(rs.cams[1].view, &"far", "player 2's remembered view")
-	T.ok(rs.cams[0].target == rs.race.racers[0].kart and rs.cams[1].target == rs.race.racers[1].kart, "each follows its own kart")
+	T.ok(rs.cams[0].target == rs.player_racer(0).kart and rs.cams[1].target == rs.player_racer(1).kart, "each follows its own kart")
 	T.eq(rs.race.racers.size(), 6, "computer racers fill to six")
-	T.ok(rs.race.racers[1].kart.easy, "player 2 on Easy")
+	T.ok(rs.player_racer(1).kart.easy, "player 2 on Easy")
 
 func test_language_switch_in_race() -> void:
 	I18n.set_lang(&"en")
@@ -108,15 +108,15 @@ func test_p2_keys_drive_p2() -> void:
 	var rs: RaceScene = await _race(2)
 	_key(KEY_W, true)
 	await H.steps(tree, 2)
-	T.eq(rs.race.racers[1].kart.input.throttle, 1.0, "W: player 2 accelerates")
-	T.eq(rs.race.racers[0].kart.input.throttle, 0.0, "player 1 does not")
+	T.eq(rs.player_racer(1).kart.input.throttle, 1.0, "W: player 2 accelerates")
+	T.eq(rs.player_racer(0).kart.input.throttle, 0.0, "player 1 does not")
 	_key(KEY_W, false)
 	_key(KEY_UP, true)
 	_key(KEY_LEFT, true)
 	await H.steps(tree, 2)
-	T.eq(rs.race.racers[0].kart.input.throttle, 1.0, "up arrow: player 1 accelerates")
-	T.eq(rs.race.racers[0].kart.input.steer, -1.0, "left arrow steers player 1 left")
-	T.eq(rs.race.racers[1].kart.input.throttle, 0.0, "player 2 does not")
+	T.eq(rs.player_racer(0).kart.input.throttle, 1.0, "up arrow: player 1 accelerates")
+	T.eq(rs.player_racer(0).kart.input.steer, -1.0, "left arrow steers player 1 left")
+	T.eq(rs.player_racer(1).kart.input.throttle, 0.0, "player 2 does not")
 	_key(KEY_UP, false)
 	_key(KEY_LEFT, false)
 
@@ -125,7 +125,7 @@ func test_solo_takes_either_keys() -> void:
 	var rs: RaceScene = await _race(1)
 	_key(KEY_W, true)
 	await H.steps(tree, 2)
-	T.eq(rs.race.racers[0].kart.input.throttle, 1.0, "one player: W drives too")
+	T.eq(rs.player_racer(0).kart.input.throttle, 1.0, "one player: W drives too")
 	_key(KEY_W, false)
 
 func test_pause_and_resume() -> void:
