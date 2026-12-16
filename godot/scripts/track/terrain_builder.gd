@@ -140,7 +140,68 @@ static func build(sources: Array, opts := {}) -> Node3D:
 	root.add_child(body)
 	root.set_meta(&"heights", heights)
 	root.set_meta(&"grid", [lo, cell, W, D])
+	var road_e := PackedFloat32Array()
+	road_e.resize(W * D)
+	for k in W * D:
+		road_e[k] = best_d[k] - edge[k] if best_d[k] < INF else INF
+	root.set_meta(&"road_e", road_e)
 	return root
+
+const GROUND_SHADER := preload("res://shaders/ground.gdshader")
+const ROAD_FADE := 12.0
+
+## Paints the ground's vertex colours for the ground shader and gives it that shader:
+## R road nearness (1 within 1 m of a road edge, 0 at 12 m), G slope (0 flat, 1 at 35 degrees or more),
+## B mud and A gravel from `zones` ({kind = &"mud"/&"gravel", centre: Vector3, radius}); a zone is full
+## strength out to 70% of its radius and fades over the rest.
+static func paint(terrain: Node3D, zones: Array) -> void:
+	var mi := terrain.get_node("Ground") as MeshInstance3D
+	var g: Array = terrain.get_meta(&"grid")
+	var lo: Vector2 = g[0]
+	var cell: float = g[1]
+	var W: int = g[2]
+	var D: int = g[3]
+	var h: PackedFloat32Array = terrain.get_meta(&"heights")
+	var road_e: PackedFloat32Array = terrain.get_meta(&"road_e")
+	var arrays := mi.mesh.surface_get_arrays(0)
+	var cols := PackedColorArray()
+	cols.resize(W * D)
+	var steep := tan(deg_to_rad(35.0))
+	for cz in D:
+		for cx in W:
+			var k := cz * W + cx
+			var wx := lo.x + cx * cell
+			var wz := lo.y + cz * cell
+			var r := 1.0 - smoothstep(1.0, ROAD_FADE, road_e[k])
+			var dx := (h[cz * W + mini(cx + 1, W - 1)] - h[cz * W + maxi(cx - 1, 0)]) / (2.0 * cell)
+			var dz := (h[mini(cz + 1, D - 1) * W + cx] - h[maxi(cz - 1, 0) * W + cx]) / (2.0 * cell)
+			var gs := clampf(Vector2(dx, dz).length() / steep, 0.0, 1.0)
+			var mud := 0.0
+			var gravel := 0.0
+			for z in zones:
+				var c: Vector3 = z.centre
+				var rad: float = z.radius
+				var w := 1.0 - smoothstep(rad * 0.7, rad, Vector2(wx - c.x, wz - c.z).length())
+				if z.kind == &"mud":
+					mud = maxf(mud, w)
+				else:
+					gravel = maxf(gravel, w)
+			cols[k] = Color(r, gs, mud, gravel)
+	arrays[Mesh.ARRAY_COLOR] = cols
+	var mesh := ArrayMesh.new()
+	mesh.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, arrays)
+	mi.mesh = mesh
+	mi.material_override = ground_material()
+
+static var _ground_mat: ShaderMaterial
+
+static func ground_material() -> ShaderMaterial:
+	if _ground_mat == null:
+		_ground_mat = ShaderMaterial.new()
+		_ground_mat.shader = GROUND_SHADER
+		for n in ["grass", "dry", "dirt", "mud", "gravel"]:
+			_ground_mat.set_shader_parameter("tex_" + n, ClayLook.ground_detail(n))
+	return _ground_mat
 
 ## Height of a built terrain at (x, z) by bilinear interpolation.
 static func height_at(terrain: Node3D, x: float, z: float) -> float:

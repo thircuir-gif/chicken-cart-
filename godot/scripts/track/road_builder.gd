@@ -17,6 +17,28 @@ const DEFAULT_COLORS := {
 	&"straw": Color(0.86, 0.72, 0.38), &"mud": Color(0.4, 0.28, 0.16), &"wall": Color(0.55, 0.38, 0.22),
 }
 
+const ROAD_SHADER := preload("res://shaders/road.gdshader")
+const SURFACE_KINDS := {&"straw": ClayLook.Kind.STRAW, &"wood": ClayLook.Kind.WOOD, &"wall": ClayLook.Kind.WOOD}
+static var _road_mats := {}
+
+## The worn-track shader for dirt road, clay looks (two-sided) for everything else.
+static func surface_material(surf: StringName, color: Color) -> ShaderMaterial:
+	var key := "%s/%s" % [surf, color.to_html()]
+	if _road_mats.has(key):
+		return _road_mats[key]
+	var m: ShaderMaterial
+	if surf == &"road":
+		m = ShaderMaterial.new()
+		m.shader = ROAD_SHADER
+		m.set_shader_parameter("albedo", color)
+		m.set_shader_parameter("tex_dirt", ClayLook.ground_detail("dirt"))
+		m.set_shader_parameter("tex_mud", ClayLook.ground_detail("mud"))
+		m.set_shader_parameter("tex_gravel", ClayLook.ground_detail("gravel"))
+	else:
+		m = ClayLook.two_sided(ClayLook.make(color, SURFACE_KINDS.get(surf, ClayLook.Kind.CLAY)))
+	_road_mats[key] = m
+	return m
+
 static func _in_ranges(ranges: Array, d: float, length: float) -> Variant:
 	for r in ranges:
 		var a: float = r[0]
@@ -110,11 +132,7 @@ static func build(path: TrackPath, opts: Dictionary) -> Node3D:
 		var mi := MeshInstance3D.new()
 		mi.name = "Mesh_%s" % surf
 		mi.mesh = st.commit()
-		var mat := StandardMaterial3D.new()
-		mat.albedo_color = colors.get(surf, Color.GRAY)
-		mat.roughness = 0.95
-		mat.cull_mode = BaseMaterial3D.CULL_DISABLED
-		mi.material_override = mat
+		mi.material_override = surface_material(surf, colors.get(surf, Color.GRAY))
 		root.add_child(mi)
 		var body := StaticBody3D.new()
 		body.name = "Body_%s" % surf
@@ -156,11 +174,7 @@ static func build_strip(points: PackedVector3Array, width: float, surface: Strin
 	st.generate_normals()
 	var mi := MeshInstance3D.new()
 	mi.mesh = st.commit()
-	var mat := StandardMaterial3D.new()
-	mat.albedo_color = color
-	mat.roughness = 0.95
-	mat.cull_mode = BaseMaterial3D.CULL_DISABLED
-	mi.material_override = mat
+	mi.material_override = surface_material(surface, color)
 	root.add_child(mi)
 	var body := StaticBody3D.new()
 	body.set_meta(&"surface", surface)

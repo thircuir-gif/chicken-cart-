@@ -204,12 +204,21 @@ func _build_terrain() -> void:
 	var plank: Dictionary = _shortcuts[1]
 	var mid: Vector3 = plank.points[plank.points.size() / 2]
 	terrain = TerrainBuilder.build(sources, {cell = 2.5, falloff = 26.0, pits = [{center = mid, radius = 16.0, depth = 3.0}]})
+	TerrainBuilder.paint(terrain, ground_zones())
 	add_child(terrain)
 	var pond := Elements.Pond.new()
 	pond.radius = 13.0
 	pond.water_y = mid.y - 1.6
 	add_element(pond, &"pond")
 	pond.position = Vector3(mid.x, pond.water_y, mid.z)
+
+## Painted patches of the ground: mud round the pig pen, gravel in the farmhouse yard and at the start.
+func ground_zones() -> Array[Dictionary]:
+	return [
+		{kind = &"mud", centre = path.point_at(marks.pen), radius = 14.0},
+		{kind = &"gravel", centre = path.point_at(marks.farmhouse), radius = 12.0},
+		{kind = &"gravel", centre = path.point_at(0.0), radius = 10.0},
+	]
 
 ## True on the raised barn lanes (ramp and loft), where there is no ground under the road.
 func is_elevated(d: float) -> bool:
