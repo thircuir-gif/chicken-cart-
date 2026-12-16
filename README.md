@@ -15,11 +15,24 @@ A new version made in the Godot game engine, with the Barnyard Run rebuilt from 
 with real bumping, ten items, shortcuts, a pen gate that opens on lap 2, rain and the muck spreader on
 lap 2, a cow stampede on lap 3, and chickens, karts and the whole farm modelled in Blender.
 
+The Barnyard is now a full clay countryside in seven parts — the village green with a cheering crowd,
+the barn, the pig pen, the orchard, the fields with sheep and crops, the duck pond and the village —
+with painted grass, flowers and rutted mud roads, farmers at work, smoke from chimneys, birds, a
+painted sky and far hills. Macs get the full detail with real shadows; iPhones get a lighter version.
+
+**Easy** is gentler: if any player picks Easy, the other karts drive slower, get no catch-up boost, use
+fewer items, and hits on you are softer (a flip becomes a spin). Players start at the back of the grid.
+
 Play it: https://thircuir-gif.github.io/chicken-cart-/next/ (the old game stays at the address above
 until the new one is better).
 
 ![Title](docs/screens/godot-title.png)
-![Racing into the barn](docs/screens/godot-race.png)
+![The village green](docs/screens/godot-green.png)
+![Racing up through the barn](docs/screens/godot-race.png)
+![The fields](docs/screens/godot-fields.png)
+![The duck pond](docs/screens/godot-pond.png)
+![The village](docs/screens/godot-village.png)
+![The lighter iPhone version](docs/screens/godot-iphone-low.png)
 ![Two players](docs/screens/godot-2p.png)
 ![On an iPhone, in Chinese](docs/screens/godot-touch-zh.png)
 
