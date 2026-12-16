@@ -279,3 +279,135 @@ def empty(name, loc, parent=None):
 def seeded(seed):
     random.seed(seed)
     return random
+
+
+# --- farm2: kind-named materials, hand-made wobble, baked AO ---------------------
+
+def kind_mat(kind, name, hexcol, rough=0.82):
+    """A plain material named "<kind>_<name>" (the game's clay shader reads the kind from the prefix).
+    kind: clay, wood, straw, metal, cloth, stone or water."""
+    full = f"{kind}_{name}"
+    if full in bpy.data.materials:
+        return bpy.data.materials[full]
+    m = bpy.data.materials.new(full)
+    m.use_nodes = True
+    bsdf = m.node_tree.nodes["Principled BSDF"]
+    r, g, b = hex_rgb(hexcol)
+    bsdf.inputs["Base Color"].default_value = (r, g, b, 1.0)
+    bsdf.inputs["Roughness"].default_value = rough
+    return m
+
+
+def slab(name, mat, loc, size, seg=0.8, bevel=0.06, rot=(0, 0, 0)):
+    """A box cut into a grid about `seg` metres apart, so hand_made() can bend it. Bevel in metres."""
+    bm = bmesh.new()
+    bmesh.ops.create_cube(bm, size=1.0)
+    for v in bm.verts:
+        v.co.x *= size[0]
+        v.co.y *= size[1]
+        v.co.z *= size[2]
+    for axis in range(3):
+        cuts = max(0, int(math.ceil(size[axis] / seg)) - 1)
+        if cuts == 0:
+            continue
+        edges = [e for e in bm.edges if abs((e.verts[0].co - e.verts[1].co)[axis]) > 1e-6]
+        bmesh.ops.subdivide_edges(bm, edges=edges, cuts=cuts, use_grid_fill=True)
+    if bevel > 0:
+        outer = [e for e in bm.edges if len(e.link_faces) == 2 and e.calc_face_angle(0) > 0.5]
+        bmesh.ops.bevel(bm, geom=outer, offset=min(bevel, min(size) * 0.45), segments=1 if max(size) < 1.6 else 2,
+                        affect="EDGES", profile=0.5)
+    me = bpy.data.meshes.new(name)
+    bm.to_mesh(me)
+    bm.free()
+    obj = bpy.data.objects.new(name, me)
+    bpy.context.collection.objects.link(obj)
+    obj.location = loc
+    obj.rotation_euler = rot
+    obj.data.materials.append(mat)
+    for p in obj.data.polygons:
+        p.use_smooth = True
+    return obj
+
+
+def prism(name, mat, loc, w, d, h, rot=(0, 0, 0)):
+    """A triangular gable end: base w along x, depth d along y, apex height h."""
+    bm = bmesh.new()
+    pts = [(-w / 2, 0), (w / 2, 0), (0, h)]
+    front = [bm.verts.new((x, d / 2, z)) for x, z in pts]
+    back = [bm.verts.new((x, -d / 2, z)) for x, z in pts]
+    bm.faces.new(front)
+    bm.faces.new(list(reversed(back)))
+    for i in range(3):
+        j = (i + 1) % 3
+        bm.faces.new([front[j], front[i], back[i], back[j]])
+    bmesh.ops.recalc_face_normals(bm, faces=bm.faces)
+    bmesh.ops.subdivide_edges(bm, edges=list(bm.edges), cuts=2, use_grid_fill=True)
+    me = bpy.data.meshes.new(name)
+    bm.to_mesh(me)
+    bm.free()
+    obj = bpy.data.objects.new(name, me)
+    bpy.context.collection.objects.link(obj)
+    obj.location = loc
+    obj.rotation_euler = rot
+    obj.data.materials.append(mat)
+    return obj
+
+
+def hand_made(obj, lumps=0.02, sag=0.01, seed=0):
+    """No machine-straight edges: a slow wobble (sag, as a fraction of the object's size) plus small lumps."""
+    me = obj.data
+    me.update()
+    size = max(obj.dimensions) or 1.0
+    off = Vector((seed * 5.3, seed * 2.9, seed * 8.1))
+    for v in me.vertices:
+        p = v.co * 0.35 + off
+        w = noise.noise_vector(p)
+        v.co += Vector((w.x, w.y, w.z * 0.5)) * (sag * size)
+        q = v.co * 2.5 + off
+        v.co += v.normal * lumps * (noise.noise(q) * 0.7 + noise.noise(q * 2.2) * 0.3)
+    me.update()
+
+
+def bake_ao(obj, strength=0.8, rays=14, reach=2.0, ground=True):
+    """Ambient occlusion into a vertex colour attribute "Col" (exported as COLOR_0): rays from each
+    vertex over its hemisphere against the object itself and the ground plane z=0."""
+    from mathutils.bvhtree import BVHTree
+    me = obj.data
+    me.update()
+    bvh = BVHTree.FromObject(obj, bpy.context.evaluated_depsgraph_get())
+    rng = np.random.default_rng(7)
+    dirs = rng.normal(size=(rays, 3))
+    dirs /= np.linalg.norm(dirs, axis=1, keepdims=True)
+    mw = obj.matrix_world
+    ao = np.ones(len(me.vertices), np.float32)
+    for i, v in enumerate(me.vertices):
+        n = v.normal
+        o = v.co + n * 0.01
+        wz = (mw @ v.co).z
+        hit = 0
+        for d in dirs:
+            dv = Vector(d)
+            if dv.dot(n) < 0:
+                dv = -dv
+            if bvh.ray_cast(o, dv, reach)[0] is not None:
+                hit += 1
+            elif ground and dv.z < -0.05 and wz / -dv.z < reach:
+                hit += 1
+        ao[i] = 1.0 - strength * hit / rays
+    attr = me.color_attributes.get("Col") or me.color_attributes.new("Col", "FLOAT_COLOR", "POINT")
+    for i, a in enumerate(ao):
+        attr.data[i].color = (a, a, a, 1.0)
+    me.color_attributes.active_color = attr
+
+
+def export_glb_ao(path, objects):
+    """export_glb, keeping the baked AO colours."""
+    os.makedirs(os.path.dirname(path), exist_ok=True)
+    bpy.ops.object.select_all(action="DESELECT")
+    for o in objects:
+        o.select_set(True)
+    bpy.ops.export_scene.gltf(
+        filepath=path, export_format="GLB", use_selection=True, export_apply=True,
+        export_animations=False, export_image_format="NONE", export_yup=True,
+        export_vertex_color="ACTIVE", export_all_vertex_colors=False, export_normals=True,
+        export_texcoords=False)

@@ -19,7 +19,7 @@ def main():
     clay.make_clay_normal()
     chickens.main()
     karts.main()
-    for extra in ("farm",):
+    for extra in ("farm", "farm2"):
         path = os.path.join(HERE, extra + ".py")
         if os.path.exists(path):
             __import__(extra).main()
