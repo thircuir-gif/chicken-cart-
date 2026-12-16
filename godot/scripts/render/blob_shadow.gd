@@ -15,6 +15,7 @@ static func attach(node: Node3D, radius: float) -> MeshInstance3D:
 	mi.position = Vector3(0.0, 0.04, 0.0)
 	mi.visibility_range_end = 60.0
 	node.add_child(mi)
+	node.set_meta(&"blob_shadow", true)
 	return mi
 
 static func material() -> StandardMaterial3D:

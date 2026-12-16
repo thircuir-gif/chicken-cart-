@@ -46,7 +46,38 @@ static func build(t: Barnyard, q := -1) -> Node3D:
 	_pond(c)
 	_animals(c)
 	BarnyardDressing.dress(c)
+	_batch(c)
+	_life_ranges(c)
 	return c.root
+
+## The moving life is drawn only nearby: small creatures to 60 / 90 / 130 m by quality, big machines
+## and crowds further.
+static func _life_ranges(c: Ctx) -> void:
+	var small: float = [60.0, 90.0, 130.0][c.q]
+	var big: float = [150.0, 220.0, 0.0][c.q]
+	for n: Node in c.life.get_children():
+		for g: GeometryInstance3D in n.find_children("*", "GeometryInstance3D", true, false):
+			if g.visibility_range_end > 0.0:
+				continue
+			var size := g.get_aabb().size * (g as Node3D).global_transform.basis.get_scale() if g.is_inside_tree() else g.get_aabb().size
+			var crowd := g is MultiMeshInstance3D
+			var is_big := maxf(size.x, maxf(size.y, size.z)) > 4.0
+			g.visibility_range_end = big if crowd or is_big else small
+			# small creatures cast no shadow (crowds keep body shadows, see FarmLife.Crowd)
+			if not crowd and not is_big:
+				g.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+
+## Merges the meshes of everything that stands still (props, fences, the barn) per area chunk:
+## hundreds of draw calls become a few dozen. Animated props keep their own meshes.
+static func _batch(c: Ctx) -> void:
+	var still := []
+	for n: Node in c.root.get_children():
+		if not (n.has_meta(&"radius") or n.has_meta(&"structure") or n.name == &"Barn"):
+			continue
+		if n.find_children("*", "Node", true, false).any(func(k: Node) -> bool: return k is FarmLife.Spin or k is FarmLife.Graze):
+			continue
+		still.append(n)
+	Batcher.merge(still, c.root)
 
 # --- placement ----------------------------------------------------------------
 
@@ -174,6 +205,8 @@ static func decorate(c: Ctx, n: String, p: Vector3, yaw: float) -> Node3D:
 	m.rotation.y = yaw
 	m.set_meta(&"structure", true)
 	m.set_meta(&"section", BarnyardSections.at(c.t, c.t.path.project(p).dist))
+	# long low runs of fence: drawn to 70 m on LOW, 200 m above
+	_draw_distance(m, 0.6 if c.q == Quality.LOW else 2.0)
 	return m
 
 static func _yaw_facing(from: Vector3, to: Vector3) -> float:

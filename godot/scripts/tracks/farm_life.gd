@@ -315,6 +315,8 @@ class Crowd extends Node3D:
 			mmi.name = "P%d_%s" % [v, p]
 			mmi.multimesh = mm
 			mmi.visibility_range_end = 140.0
+			if p != "body":
+				mmi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 			add_child(mmi)
 			_mms["%d/%s" % [v, p]] = mm
 

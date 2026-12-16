@@ -11,7 +11,8 @@ extends RefCounted
 ## opts: edge: Callable(p: Vector3) -> float, metres from the road edge (needed for min_road and the
 ##       height rule); zone_of: Callable(p: Vector3) -> StringName (needed when a rule has zones); seed: int
 
-const CELL := 20.0
+const CELL := 40.0
+const PLANT := preload("res://shaders/plant.gdshader")
 const NEAR_ROAD := 6.0
 const APPROX_MARGIN := 3.0
 static var _meshes := {}
@@ -133,10 +134,53 @@ static func mesh_of(src: Variant) -> Mesh:
 	var model := Models.make(n)
 	var out: ArrayMesh = null
 	if model != null:
-		out = ArrayMesh.new()
-		_merge(model, Transform3D.IDENTITY, out)
+		var parts := ArrayMesh.new()
+		_merge(model, Transform3D.IDENTITY, parts)
 		model.free()
+		out = _baked(parts)
 	_meshes[n] = out
+	return out
+
+## One surface with the clay colours (times the baked AO) in the vertex colours, drawn with the
+## swaying plant shader: one draw call per plant kind and cell instead of one per material.
+static func _baked(parts: ArrayMesh) -> ArrayMesh:
+	var vs := PackedVector3Array()
+	var ns := PackedVector3Array()
+	var cs := PackedColorArray()
+	var idx := PackedInt32Array()
+	for s in parts.get_surface_count():
+		var a := parts.surface_get_arrays(s)
+		var col := ClayLook.color_of(parts.surface_get_material(s))
+		var v: PackedVector3Array = a[Mesh.ARRAY_VERTEX]
+		var nr: PackedVector3Array = a[Mesh.ARRAY_NORMAL] if a[Mesh.ARRAY_NORMAL] != null else PackedVector3Array()
+		var vc: PackedColorArray = a[Mesh.ARRAY_COLOR] if a[Mesh.ARRAY_COLOR] != null else PackedColorArray()
+		var base := vs.size()
+		for i in v.size():
+			vs.append(v[i])
+			ns.append(nr[i] if i < nr.size() else Vector3.UP)
+			var ao := vc[i].r if i < vc.size() else 1.0
+			var c := col * lerpf(0.55, 1.0, ao)
+			c.a = 1.0
+			cs.append(c)
+		if a[Mesh.ARRAY_INDEX] != null:
+			for i: int in a[Mesh.ARRAY_INDEX]:
+				idx.append(base + i)
+		else:
+			for i in v.size():
+				idx.append(base + i)
+	var arrays := []
+	arrays.resize(Mesh.ARRAY_MAX)
+	arrays[Mesh.ARRAY_VERTEX] = vs
+	arrays[Mesh.ARRAY_NORMAL] = ns
+	arrays[Mesh.ARRAY_COLOR] = cs
+	arrays[Mesh.ARRAY_INDEX] = idx
+	var out := ArrayMesh.new()
+	out.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, arrays)
+	var mat := ShaderMaterial.new()
+	mat.shader = PLANT
+	mat.set_shader_parameter("height", maxf(0.2, parts.get_aabb().end.y))
+	mat.set_shader_parameter("sway", clampf(parts.get_aabb().end.y * 0.05, 0.02, 0.1))
+	out.surface_set_material(0, mat)
 	return out
 
 static func _merge(node: Node, xf: Transform3D, out: ArrayMesh) -> void:

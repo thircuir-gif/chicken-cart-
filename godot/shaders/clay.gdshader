@@ -16,6 +16,7 @@ uniform bool use_vertex_ao = false;
 uniform vec4 mask_color : source_color = vec4(0.52, 0.26, 0.12, 1.0);
 uniform float mask_amount = 0.0;      // rust on metal
 uniform bool world_space = false;     // ground-like pieces that should line up across meshes
+uniform bool vertex_albedo = false;   // merged scenery: sRGB colour in COLOR.rgb, AO factor in COLOR.a
 
 varying vec3 tri_pos;
 varying vec3 tri_nrm;
@@ -59,10 +60,13 @@ void fragment() {
 	vec4 fine_t;
 	vec3 n2 = tri_normal(tri_pos * detail_scale, n1, w, strength, fine_t);
 	vec3 col = albedo.rgb;
+	if (vertex_albedo) {
+		col = mix(COLOR.rgb / 12.92, pow((COLOR.rgb + 0.055) / 1.055, vec3(2.4)), step(0.04045, COLOR.rgb)) * COLOR.a;
+	}
 	col *= mix(1.0, fine_t.b * 1.25, pattern);
 	col *= mix(0.93, 1.06, lump_t.b * 1.25 - 0.4);
 	col = mix(col, mask_color.rgb * mix(0.8, 1.1, lump_t.b), fine_t.a * mask_amount);
-	if (use_vertex_ao) {
+	if (use_vertex_ao && !vertex_albedo) {
 		col *= mix(0.55, 1.0, COLOR.r);
 	}
 	ALBEDO = col;

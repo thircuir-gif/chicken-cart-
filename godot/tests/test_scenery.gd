@@ -154,3 +154,24 @@ func test_farm_life_moves() -> void:
 		await H.steps(tree, 30)
 		await tree.process_frame
 		T.ok(not blades.basis.is_equal_approx(b0), "windmill turns")
+
+## Static props, fences and the barn are merged into a few meshes per area; props keep their
+## metadata and colliders, and animated ones (mill wheel, grazing animals) keep their own meshes.
+func test_static_scenery_batched() -> void:
+	var t := _dressed(Quality.HIGH)
+	var b := t.scenery.get_node_or_null("Batched")
+	T.ok(b != null and int(b.get_meta(&"batches", 0)) > 0, "a Batched node with merged meshes")
+	var loose := 0
+	var tris := 0
+	for p: Node in _props(t):
+		var animated := p.find_children("*", "Node", true, false).any(func(n: Node) -> bool: return n is FarmLife.Spin or n is FarmLife.Graze)
+		if not animated:
+			loose += p.find_children("*", "MeshInstance3D", true, false).filter(func(m: MeshInstance3D) -> bool: return m.get_child_count() == 0).size()
+	T.eq(loose, 0, "no childless meshes left on static props")
+	T.ok(_props(t).size() >= 150, "props stay as nodes")
+	T.ok(_props(t).filter(func(p: Node) -> bool: return p.find_children("*", "StaticBody3D", true, false).size() > 0).size() > 10, "colliders kept")
+	for mi: MeshInstance3D in b.get_children():
+		tris += mi.mesh.get_faces().size() / 3
+	T.ok(tris > 10000, "merged meshes carry the geometry: %d triangles" % tris)
+	t.queue_free()
+	await tree.process_frame

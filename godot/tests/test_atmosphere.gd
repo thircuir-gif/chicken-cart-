@@ -38,11 +38,18 @@ func test_horizon_rings() -> void:
 		T.ok(ring != null, "ring%d" % i)
 		if ring == null:
 			continue
-		T.ok(ring.get_child_count() >= 8, "ring%d has %d pieces" % [i, ring.get_child_count()])
+		T.ok(int(ring.get_meta(&"pieces", 0)) >= 8, "ring%d has %d pieces" % [i, ring.get_meta(&"pieces", 0)])
+		var meshes := ring.find_children("*", "MeshInstance3D", true, false)
+		var draws := 0
+		for mi: MeshInstance3D in meshes:
+			draws += mi.mesh.get_surface_count()
+		T.ok(draws > 0 and draws <= 2, "ring%d drawn in one or two calls: %d" % [i, draws])
 		var near := 0
-		for p: Node3D in ring.get_children():
-			if Vector2(p.global_position.x - centre.x, p.global_position.z - centre.z).length() <= 120.0:
-				near += 1
+		for mi: MeshInstance3D in meshes:
+			for v in mi.mesh.get_faces():
+				var w := mi.global_transform * v
+				if Vector2(w.x - centre.x, w.z - centre.z).length() <= 120.0:
+					near += 1
 		T.eq(near, 0, "ring%d stays beyond 120 m" % i)
 
 func test_blob_shadows_on_low() -> void:
@@ -50,7 +57,7 @@ func test_blob_shadows_on_low() -> void:
 		var t := _bare()
 		t.add_scenery(q)
 		var props := t.scenery.get_children().filter(func(n: Node) -> bool: return n.has_meta(&"radius") and not n.has_meta(&"structure"))
-		var with := props.filter(func(n: Node) -> bool: return n.get_node_or_null("BlobShadow") != null).size()
+		var with := props.filter(func(n: Node) -> bool: return n.has_meta(&"blob_shadow")).size()
 		if q == Quality.LOW:
 			T.eq(with, props.size(), "every prop has a blob shadow on LOW")
 		else:
