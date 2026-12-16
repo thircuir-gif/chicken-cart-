@@ -84,6 +84,10 @@ func _build_shortcuts() -> void:
 			continue
 		var strip := RoadBuilder.build_strip(s.points, s.width, s.surface, colors[s.surface])
 		strip.name = "Shortcut_%s" % s.name
+		if s.surface == &"straw":
+			# outdoors straw reads as a flat sheet: draw it as a rutted track in straw colours
+			for mi: MeshInstance3D in strip.find_children("*", "MeshInstance3D", true, false):
+				mi.material_override = RoadBuilder.track_material(Color(0.78, 0.62, 0.32))
 		add_child(strip)
 
 ## The plank shortcut in three pieces: dirt run-in, the plank itself, dirt run-out.

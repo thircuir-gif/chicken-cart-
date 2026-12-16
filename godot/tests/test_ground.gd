@@ -57,3 +57,19 @@ func test_ground_uses_shader() -> void:
 	var road := t.find_child("Mesh_road", true, false) as MeshInstance3D
 	var rm := road.material_override as ShaderMaterial if road != null else null
 	T.ok(rm != null and rm.shader.resource_path == "res://shaders/road.gdshader", "road shader")
+
+## The straw shortcut through the pig pen is drawn like a rutted track (road shader, straw tint, no
+## puddles), not a flat sheet; it still grips like straw.
+func test_pen_shortcut_looks_like_track() -> void:
+	var t := _barnyard()
+	var pen := t.find_child("Shortcut_pen", true, false)
+	var mi := pen.find_children("*", "MeshInstance3D", true, false)[0] as MeshInstance3D if pen != null else null
+	if pen is MeshInstance3D:
+		mi = pen
+	var m := mi.material_override as ShaderMaterial if mi != null else null
+	T.ok(m != null and m.shader.resource_path == "res://shaders/road.gdshader", "pen shortcut uses the road shader")
+	T.near(float(m.get_shader_parameter("puddles")) if m != null else 1.0, 0.0, 0.001, "no puddles on straw")
+	var body: Array[Node] = pen.find_children("*", "StaticBody3D", true, false) if pen != null else ([] as Array[Node])
+	T.ok(body.size() > 0 and body[0].get_meta(&"surface") == &"straw", "grips like straw")
+	t.queue_free()
+	await tree.process_frame

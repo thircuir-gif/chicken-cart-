@@ -22,6 +22,12 @@ const SURFACE_KINDS := {&"straw": ClayLook.Kind.STRAW, &"wood": ClayLook.Kind.WO
 static var _road_mats := {}
 
 ## The worn-track shader for dirt road, clay looks (two-sided) for everything else.
+## The rutted-track look in another colour, without puddles (a straw path across a pen).
+static func track_material(color: Color) -> ShaderMaterial:
+	var m: ShaderMaterial = surface_material(&"road", color).duplicate()
+	m.set_shader_parameter("puddles", 0.0)
+	return m
+
 static func surface_material(surf: StringName, color: Color) -> ShaderMaterial:
 	var key := "%s/%s" % [surf, color.to_html()]
 	if _road_mats.has(key):
