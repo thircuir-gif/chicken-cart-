@@ -72,6 +72,7 @@ func _ready() -> void:
 	I18n.changed.connect(_texts)
 	_texts()
 	_one.grab_focus.call_deferred()
+	Sfx.music(true)
 	print("CC_SCREEN title")
 
 func _button(parent: Node, f: Callable, px: int) -> Button:

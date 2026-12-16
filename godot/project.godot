@@ -30,4 +30,5 @@ textures/vram_compression/import_etc2_astc=true
 
 I18n="*res://scripts/core/i18n.gd"
 Prefs="*res://scripts/core/prefs.gd"
+Sfx="*res://scripts/core/sfx.gd"
 Game="*res://scripts/core/game.gd"

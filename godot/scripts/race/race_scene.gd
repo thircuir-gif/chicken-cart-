@@ -165,6 +165,10 @@ func _build() -> void:
 	results = ResultsPanel.new()
 	results.scene = self
 	add_child(results)
+	Sfx.attach_race(race, track)
+	for r in race.racers:
+		Sfx.add_engine(r.kart, not r.human)
+	race.go.connect(func() -> void: Sfx.music(true))
 	race.racer_finished.connect(_on_finished)
 	race.race_over.connect(_on_race_over)
 	Quality.apply(self)
@@ -213,5 +217,6 @@ func _process(_dt: float) -> void:
 		set_paused(not get_tree().paused)
 
 func _exit_tree() -> void:
+	Sfx.detach_race()
 	if get_tree():
 		get_tree().paused = false
