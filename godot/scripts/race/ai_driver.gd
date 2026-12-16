@@ -15,6 +15,10 @@ var _start_press_at := 0.4
 var _item_wait := 0.0
 var _shortcut_choice := {}   # shortcut index -> bool for the current lap
 var _choice_lap := -1
+## Chance of taking each open shortcut this lap; below 0 means from skill (0.3 + 0.6 * skill).
+var shortcut_prob := -1.0
+var _sc: Dictionary = {}     # the shortcut being driven, empty when on the road
+var _sc_i := 0               # index of the shortcut point the kart is at
 
 func _init(r: Racer, t: Track, s: float, random: RandomNumberGenerator) -> void:
 	racer = r
@@ -70,6 +74,9 @@ func think(dt: float, race: RaceManager) -> void:
 				break
 	var lateral: float = track.racing_offset(d + look) if _avoid_t <= 0.0 else _avoid
 	var target := path.point_at(d + look, lateral)
+	var sc_target: Variant = _shortcut_target(d, look)
+	if sc_target != null:
+		target = sc_target
 	var to := target - k.global_position
 	var diff := wrapf(atan2(to.x, to.z) - k.heading, -PI, PI)
 	inp.steer = clampf(-diff * 2.4, -1.0, 1.0)
@@ -98,13 +105,99 @@ func think(dt: float, race: RaceManager) -> void:
 	else:
 		inp.drift = long_bend and rng.randf() < skill * 0.1
 
-	# stuck behind something: back off and turn
-	if racer.stuck_time > 1.5:
+	if not _sc.is_empty():
+		inp.drift = false
+		var vin := _shortcut_entry_speed()
+		if vin < 30.0:
+			# not lined up yet: brake for the turn-in (in time), and hold the speed until straight
+			var to0 := k.global_position.distance_to(_sc.points[0])
+			if _sc_i > 0 or to0 < (v * v - vin * vin) / 30.0 + 6.0:
+				inp.throttle = 0.0 if v > vin else 0.6
+				inp.brake = clampf((v - vin) / 8.0, 0.2, 1.0) if v > vin + 1.0 else 0.0
+		else:
+			# shortcuts are straight: no bend braking, just keep it steady on the narrow ones
+			inp.brake = 0.0
+			inp.throttle = 0.0 if (_sc.width < 4.0 and v > 26.0) else 1.0
+
+	# stuck against something: commit to backing off for a moment, wheels turned the other way
+	if _reverse_t <= 0.0 and racer.stuck_time > 1.0:
+		_reverse_t = 1.2
+	if _reverse_t > 0.0:
+		_reverse_t -= dt
 		inp.throttle = 0.0
 		inp.brake = 1.0
-		inp.steer = -inp.steer
+		inp.drift = false
+		inp.steer = -signf(inp.steer) if absf(inp.steer) > 0.05 else 1.0
 
 	_use_items(dt, race)
+
+var _reverse_t := 0.0
+
+func _wants(i: int) -> bool:
+	if racer.lap != _choice_lap:
+		_choice_lap = racer.lap
+		_shortcut_choice.clear()
+	if not _shortcut_choice.has(i):
+		var p := shortcut_prob if shortcut_prob >= 0.0 else 0.3 + 0.6 * skill
+		_shortcut_choice[i] = rng.randf() < p
+	return _shortcut_choice[i]
+
+## The point to aim at while on (or turning into) a shortcut, or null to follow the road.
+## A shortcut is chosen early enough to brake for the turn-in; the road is followed until close to it.
+func _shortcut_target(d: float, look: float) -> Variant:
+	var path := track.path
+	var pos := racer.kart.global_position
+	var v := maxf(racer.kart.speed(), 0.0)
+	if _sc.is_empty():
+		var list := track.shortcuts()
+		for i in list.size():
+			var s: Dictionary = list[i]
+			var ahead := wrapf(s.from_dist - d, -path.length * 0.5, path.length * 0.5)
+			if ahead > 0.0 and ahead < look + v * 1.2 and track.shortcut_is_open(s, racer.lap) and _wants(i):
+				_sc = s
+				_sc_i = 0
+				break
+		if _sc.is_empty():
+			return null
+	var pts: PackedVector3Array = _sc.points
+	if _sc_i == 0:
+		var ahead0 := wrapf(_sc.from_dist - d, -path.length * 0.5, path.length * 0.5)
+		if ahead0 < -8.0 or not track.shortcut_is_open(_sc, racer.lap):
+			_sc = {}
+			return null
+		if ahead0 > look * 0.6:
+			return null
+	while _sc_i < pts.size() - 1 and pos.distance_to(pts[_sc_i + 1]) <= pos.distance_to(pts[_sc_i]) + 0.5:
+		_sc_i += 1
+	var last := pts.size() - 1
+	if _sc_i >= last or pos.distance_to(pts[last]) < 4.0 or (_sc_i > 0 and pos.distance_to(pts[_sc_i]) > 12.0):
+		_sc = {}
+		return null
+	# aim along the polyline `look` metres ahead, then onto the road beyond its end
+	# start from the kart's nearest spot on the current segment, so the aim pulls it back onto the line
+	var left := look
+	var j := _sc_i
+	var a := pts[j]
+	var ab := pts[j + 1] - a
+	var u := clampf((pos - a).dot(ab) / maxf(ab.length_squared(), 0.001), 0.0, 1.0)
+	var p := a + ab * u
+	while j < last:
+		var seg := p.distance_to(pts[j + 1])
+		if seg >= left:
+			return p.lerp(pts[j + 1], left / maxf(seg, 0.001))
+		left -= seg
+		p = pts[j + 1]
+		j += 1
+	return path.point_at(_sc.to_dist + left)
+
+## Speed to turn into the chosen shortcut: slower the more the kart still has to turn to line up with it.
+func _shortcut_entry_speed() -> float:
+	var pts: PackedVector3Array = _sc.points
+	var j := mini(_sc_i, pts.size() - 2)
+	var into := pts[j + 1] - pts[j]
+	var h := racer.kart.heading
+	var ang := rad_to_deg(Vector2(sin(h), cos(h)).angle_to(Vector2(into.x, into.z)))
+	return maxf(10.0, 38.0 - absf(ang) * 0.3)
 
 func _use_items(dt: float, race: RaceManager) -> void:
 	racer.kart.input.item = false

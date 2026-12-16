@@ -22,3 +22,5 @@ var stuck_time := 0.0
 var respawn_in := -1.0
 var wrong_way := 0.0
 var start_press := -1.0    # countdown remaining when throttle was first pressed
+var best_dist := -INF       # furthest race distance reached (for the stuck rule)
+var no_progress := 0.0

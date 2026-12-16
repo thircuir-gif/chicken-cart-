@@ -152,7 +152,7 @@ func _physics_process(dt: float) -> void:
 	if race == null:
 		return
 	var racing: bool = race.state == RaceManager.State.RACING
-	for r in race.racers:
+	for r: Racer in race.racers:
 		var k: Kart = r.kart
 		var p: Array = _prev.get(r.id, [false, false])
 		if racing and k.input.item and not p[0] and not k.is_stunned():
@@ -167,7 +167,7 @@ func _physics_process(dt: float) -> void:
 			if b.timer <= 0.0:
 				b.active = true
 			continue
-		for r in race.racers:
+		for r: Racer in race.racers:
 			if r.kart.global_position.distance_to(b.global_position + Vector3.UP * 0.4) < 1.7:
 				b.active = false
 				b.timer = BOX_RESPAWN
@@ -183,7 +183,7 @@ func _physics_process(dt: float) -> void:
 			if kn.timer <= 0.0:
 				kn.active = true
 			continue
-		for r in race.racers:
+		for r: Racer in race.racers:
 			if r.kart.global_position.distance_to(kn.global_position + Vector3.UP * 0.2) < 1.3 and r.kart.kernels < MAX_KERNELS:
 				r.kart.kernels += 1
 				race.kernel_got.emit(r)
@@ -195,7 +195,7 @@ func _physics_process(dt: float) -> void:
 					kn.queue_free()
 				break
 	# golden worm bumps
-	for r in race.racers:
+	for r: Racer in race.racers:
 		if not r.kart.is_invincible():
 			continue
 		for o in race.racers:
@@ -207,7 +207,7 @@ func _physics_process(dt: float) -> void:
 		o.step(dt)
 		var gone: bool = o.life <= 0.0
 		if not gone:
-			for r in race.racers:
+			for r: Racer in race.racers:
 				if r == o.owner_racer and o.immune > 0.0:
 					continue
 				var d: float = r.kart.global_position.distance_to(o.global_position + Vector3.UP * 0.4)

@@ -7,6 +7,8 @@ var marks := {}            # name -> distance along the lap (m)
 var laps := 3
 var road: Node3D
 var elements: Node3D
+var race: Node = null          # RaceManager while racing
+var wall_ranges: Array = []    # [from, to, side]
 
 func _init() -> void:
 	elements = Node3D.new()
@@ -15,6 +17,7 @@ func _init() -> void:
 
 func init_path(p: TrackPath, road_opts := {}) -> void:
 	path = p
+	wall_ranges = road_opts.get("walls", [])
 	road = RoadBuilder.build(path, road_opts)
 	add_child(road)
 
@@ -49,6 +52,8 @@ func racing_offset(_dist: float) -> float:
 func hazards() -> Array[Dictionary]:
 	var out: Array[Dictionary] = []
 	for e in elements.get_children():
+		if e.has_method("hazard_list"):
+			out.append_array(e.hazard_list())
 		if e.has_method("hazard_info"):
 			var h: Variant = e.hazard_info()
 			if h != null:
@@ -59,6 +64,41 @@ func hazards() -> Array[Dictionary]:
 func shortcuts() -> Array[Dictionary]:
 	return []
 
+## Whether a kart on `lap` may take shortcut `s` now.
+func shortcut_is_open(s: Dictionary, lap: int) -> bool:
+	return lap >= int(s.get("open_from_lap", 1))
+
 ## Called by the race when the leader starts a lap (events, gates).
 func on_leader_lap(_lap: int, _race: Node) -> void:
 	pass
+
+func has_walls(dist: float) -> bool:
+	return RoadBuilder.wall_side({walls = wall_ranges}, fposmod(dist, path.length), path.length) != 99
+
+func find_element(n: StringName) -> Node3D:
+	for e in elements.get_children():
+		if e.name == String(n):
+			return e
+	return null
+
+func add_element(e: Node3D, n: StringName) -> Node3D:
+	e.name = String(n)
+	if "track" in e:
+		e.set("track", self)
+	elements.add_child(e)
+	return e
+
+## Called by RaceManager.setup.
+func on_race_start(r: Node) -> void:
+	race = r
+
+## Seed boxes and kernels: {boxes: Array[Vector3], kernels: Array[Vector3]}
+func item_spots() -> Dictionary:
+	return {boxes = [], kernels = []}
+
+func _physics_process(dt: float) -> void:
+	if race == null:
+		return
+	for e in elements.get_children():
+		if e.has_method("race_step"):
+			e.race_step(dt, race)

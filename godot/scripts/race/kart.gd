@@ -319,8 +319,10 @@ func _physics_process(dt: float) -> void:
 		var g := (tuning.drift_grip if _drifting else tuning.grip) * grip_mul * (1.15 if easy else 1.0)
 		var vl_new := vl * exp(-g * dt)
 		if not stunned and vf > 0.0:
-			# most of the sideways speed lost to grip carries on forwards (keeps speed through drifts)
-			vf = minf(vf + (absf(vl) - absf(vl_new)) * (0.85 if _drifting else 0.6), maxf(vf, top))
+			# most of the sideways speed lost to grip carries on forwards (keeps speed through drifts),
+			# but never more than the kart had: turning must not add speed
+			var keep := sqrt(maxf(vf * vf + vl * vl - vl_new * vl_new, 0.0))
+			vf = minf(vf + (absf(vl) - absf(vl_new)) * (0.85 if _drifting else 0.6), minf(keep, maxf(vf, top)))
 		vl = vl_new
 		linear_velocity = f_plane * vf + r_plane * vl + n * vn
 	_lean = lerpf(_lean, -steer_eff * clampf(spd / tuning.top_speed, 0.0, 1.0), 1.0 - exp(-8.0 * dt))

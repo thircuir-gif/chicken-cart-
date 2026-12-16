@@ -29,6 +29,21 @@ func test_steer_left() -> void:
 	var turned := wrapf(H.heading_deg(k) - h0, -180.0, 180.0)
 	T.ok(turned > 30.0, "turned left (heading increases) by %f" % turned)
 
+func test_turning_never_adds_speed() -> void:
+	var path: TrackPath = _setup().path
+	var k := H.spawn_kart(stage, path, 0.0)
+	k.input.throttle = 1.0
+	await H.steps(tree, 50)
+	k.input.throttle = 0.0
+	var v0 := k.speed()
+	var vmax := 0.0
+	k.input.steer = -1.0
+	for i in 60:
+		await tree.physics_frame
+		vmax = maxf(vmax, k.speed())
+	T.ok(v0 > 15.0 and v0 < 28.0, "coasting from %f m/s" % v0)
+	T.ok(vmax <= v0 + 0.2, "full lock with no throttle never speeds up: %f -> %f" % [v0, vmax])
+
 func test_offroad_slower() -> void:
 	var path: TrackPath = _setup().path
 	var k := H.spawn_kart(stage, path, 0.0, 15.0)
@@ -46,7 +61,7 @@ func test_drift_charges_and_boosts() -> void:
 	k.input.throttle = 1.0
 	for i in 600:
 		await tree.physics_frame
-		H.follow(k, path, 14.0, 2.0)
+		H.follow(k, path, 14.0, -2.0)  # from the outside of the (right) bend
 		var d: float = path.project(k.global_position).dist
 		if d > 305.0 and d < 380.0 and k.input.steer > 0.3:
 			k.input.drift = true

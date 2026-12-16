@@ -14,6 +14,8 @@ signal item_used(racer: Racer, kind: StringName)
 signal item_hit(victim: Racer, kind: StringName, by: Racer)
 signal kernel_got(racer: Racer)
 signal muck_splat(racer: Racer)
+signal track_event(name: StringName)            # announcements: rain, stampede, gate...
+signal element_event(kind: StringName, pos: Vector3)   # sounds/effects: honk, oink, crash...
 
 enum State { IDLE, COUNTDOWN, RACING, DONE }
 
@@ -64,6 +66,12 @@ func setup(t: Track, entrants: Array[Dictionary]) -> void:
 	items.name = "Items"
 	add_child(items)
 	items.setup(self, 1 + entrants.size())
+	track.on_race_start(self)
+	var spots := track.item_spots()
+	for p in spots.get("boxes", []):
+		items.add_seed_box(p)
+	for p in spots.get("kernels", []):
+		items.add_kernel(p, true)
 	_update_places()
 
 func add_driver(d: Object) -> void:
@@ -174,16 +182,28 @@ func _track_progress(dt: float) -> void:
 				r.stuck_time += dt * 0.5
 			else:
 				r.stuck_time = 0.0
-			if r.stuck_time > 4.0:
+			if r.race_dist > r.best_dist + 3.0:
+				r.best_dist = r.race_dist
+				r.no_progress = 0.0
+			elif not k.is_stunned() and not r.finished:
+				r.no_progress += dt
+			if r.stuck_time > 4.0 or r.no_progress > 6.0:
 				r.stuck_time = 0.0
+				r.no_progress = 0.0
 				_respawn(r)
 
 func _on_fell(r: Racer) -> void:
+	respawn_racer(r, 1.0)
+
+## Puts a racer back on the road after `delay` seconds (a crow carries them).
+func respawn_racer(r: Racer, delay := 0.0) -> void:
 	if r.respawn_in < 0.0:
-		r.respawn_in = 1.0
+		r.respawn_in = maxf(delay, 0.001)
 
 func _respawn(r: Racer) -> void:
 	r.respawn_in = -1.0
+	r.no_progress = 0.0
+	r.best_dist = r.race_dist
 	var d := fposmod(r.track_dist - 3.0, track.path.length)
 	r.kart.respawn(track.respawn_xf(d))
 	respawned.emit(r)

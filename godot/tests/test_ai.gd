@@ -15,7 +15,10 @@ static func run_ai_race(stage: Node3D, tree: SceneTree, track: Track, max_s: flo
 	for r in rm.racers:
 		rm.add_driver(AiDriver.new(r, track, 0.75 + 0.05 * r.id, rng))
 	var respawns := [0]
-	rm.respawned.connect(func(_r: Racer) -> void: respawns[0] += 1)
+	var where: Array[String] = []
+	rm.respawned.connect(func(r: Racer) -> void:
+		respawns[0] += 1
+		where.append(_near_mark(track, r.track_dist)))
 	rm.start()
 	var t := 0.0
 	while rm.state != RaceManager.State.DONE and t < max_s:
@@ -24,7 +27,18 @@ static func run_ai_race(stage: Node3D, tree: SceneTree, track: Track, max_s: flo
 	var times := []
 	for r in rm.racers:
 		times.append(snappedf(r.finish_time, 0.1) if r.finished else -1.0)
-	return {rm = rm, respawns = respawns[0], times = times, finished = rm.racers.all(func(r: Racer) -> bool: return r.finished)}
+	return {rm = rm, respawns = respawns[0], where = where, times = times, finished = rm.racers.all(func(r: Racer) -> bool: return r.finished)}
+
+## "mark+metres" for the mark just behind distance d (or metres when the track has no marks).
+static func _near_mark(track: Track, d: float) -> String:
+	var best := "%.0f" % d
+	var bd := INF
+	for k: StringName in track.marks:
+		var x := fposmod(d - float(track.marks[k]), track.path.length)
+		if x < bd:
+			bd = x
+			best = "%s+%.0f" % [k, x]
+	return best
 
 func test_ai_laps_oval() -> void:
 	var track := Track.new()

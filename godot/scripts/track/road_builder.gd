@@ -9,6 +9,7 @@ extends RefCounted
 ##   bank: Array of [from_m, to_m, degrees] positive lowers the right edge
 ##   surfaces: Array of [from_m, to_m, &"name"] road surface in that range (default &"road")
 ##   wall_height: float (default 1.2)
+##   wall_base_y: float, walls reach down to this height where the road is above it (raised lanes)
 ##   colors: Dictionary surface -> Color
 
 const DEFAULT_COLORS := {
@@ -43,6 +44,7 @@ static func build(path: TrackPath, opts: Dictionary) -> Node3D:
 	var verge: float = opts.get("verge", 10.0)
 	var drop: float = opts.get("verge_drop", 0.0)
 	var wall_h: float = opts.get("wall_height", 1.2)
+	var base_y: float = opts.get("wall_base_y", INF)
 	var colors: Dictionary = DEFAULT_COLORS.duplicate()
 	colors.merge(opts.get("colors", {}), true)
 	var faces := {}  # surface -> PackedVector3Array (triangles)
@@ -83,10 +85,12 @@ static func build(path: TrackPath, opts: Dictionary) -> Node3D:
 			var eb: Vector3 = B.l if side < 0 else B.rr
 			if ws == side or ws == 0:
 				var up := Vector3.UP * wall_h
+				var ba := Vector3(ea.x, minf(ea.y, base_y), ea.z)
+				var bb := Vector3(eb.x, minf(eb.y, base_y), eb.z)
 				if side < 0:
-					add.call(&"wall", ea + up, ea, eb + up, eb, Vector2(0, va), Vector2(1, va), Vector2(0, vb), Vector2(1, vb))
+					add.call(&"wall", ea + up, ba, eb + up, bb, Vector2(0, va), Vector2(1, va), Vector2(0, vb), Vector2(1, vb))
 				else:
-					add.call(&"wall", ea, ea + up, eb, eb + up, Vector2(0, va), Vector2(1, va), Vector2(0, vb), Vector2(1, vb))
+					add.call(&"wall", ba, ea + up, bb, eb + up, Vector2(0, va), Vector2(1, va), Vector2(0, vb), Vector2(1, vb))
 			elif verge > 0.0:
 				var oa: Vector3 = ea + A.r * side * verge + Vector3.DOWN * drop
 				var ob: Vector3 = eb + B.r * side * verge + Vector3.DOWN * drop
@@ -122,4 +126,49 @@ static func build(path: TrackPath, opts: Dictionary) -> Node3D:
 		cs.shape = shape
 		body.add_child(cs)
 		root.add_child(body)
+	return root
+
+
+## An open strip (shortcut, plank) along `points` with constant width; collision tagged `surface`.
+static func build_strip(points: PackedVector3Array, width: float, surface: StringName, color := Color(0.8, 0.65, 0.4)) -> Node3D:
+	var root := Node3D.new()
+	root.name = "Strip_%s" % surface
+	var f := PackedVector3Array()
+	var st := SurfaceTool.new()
+	st.begin(Mesh.PRIMITIVE_TRIANGLES)
+	var acc := 0.0
+	for i in points.size() - 1:
+		var a := points[i]
+		var b := points[i + 1]
+		var t := (b - a)
+		t.y = 0.0
+		t = t.normalized()
+		var r := Vector3(-t.z, 0.0, t.x) * width * 0.5
+		var quad := [a - r, a + r, b - r, b + r]
+		var v0 := acc / 4.0
+		acc += a.distance_to(b)
+		var v1 := acc / 4.0
+		var uv := [Vector2(0, v0), Vector2(1, v0), Vector2(0, v1), Vector2(1, v1)]
+		for k in [0, 2, 1, 1, 2, 3]:
+			st.set_uv(uv[k])
+			st.add_vertex(quad[k])
+			f.append(quad[k])
+	st.generate_normals()
+	var mi := MeshInstance3D.new()
+	mi.mesh = st.commit()
+	var mat := StandardMaterial3D.new()
+	mat.albedo_color = color
+	mat.roughness = 0.95
+	mat.cull_mode = BaseMaterial3D.CULL_DISABLED
+	mi.material_override = mat
+	root.add_child(mi)
+	var body := StaticBody3D.new()
+	body.set_meta(&"surface", surface)
+	var shape := ConcavePolygonShape3D.new()
+	shape.backface_collision = true
+	shape.set_faces(f)
+	var cs := CollisionShape3D.new()
+	cs.shape = shape
+	body.add_child(cs)
+	root.add_child(body)
 	return root
