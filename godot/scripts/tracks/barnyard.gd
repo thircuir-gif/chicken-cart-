@@ -225,9 +225,9 @@ func is_elevated(d: float) -> bool:
 	return _between(fposmod(d, path.length), marks.rampStart, marks.loftDoor)
 
 ## Dresses the track: barn walls and roof, farm buildings, trees, animals, sky and sun. Optional (tests skip it).
-func add_scenery() -> Node3D:
+func add_scenery(q := -1) -> Node3D:
 	if scenery == null:
-		scenery = BarnyardScenery.build(self)
+		scenery = BarnyardScenery.build(self, q)
 	return scenery
 
 func _between(d: float, a: float, b: float) -> bool:

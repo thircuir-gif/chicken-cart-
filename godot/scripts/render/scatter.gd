@@ -68,24 +68,50 @@ static func build(area: AABB, rules: Array[Dictionary], keep: Callable, ground: 
 					xfs.append(Transform3D(Basis(Vector3.UP, yaw).scaled(Vector3(s, s, s)), p))
 				if xfs.is_empty():
 					continue
-				var mm := MultiMesh.new()
-				mm.transform_format = MultiMesh.TRANSFORM_3D
-				mm.mesh = mesh
-				mm.instance_count = xfs.size()
-				for i in xfs.size():
-					mm.set_instance_transform(i, xfs[i])
-				var mmi := MultiMeshInstance3D.new()
-				mmi.name = "S%d_%d_%d" % [ri, cx, cz]
-				mmi.multimesh = mm
-				mmi.set_meta(&"xforms", xfs)
-				mmi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-				mmi.visibility_range_end = range_end
-				mmi.visibility_range_end_margin = 4.0
-				mmi.visibility_range_fade_mode = GeometryInstance3D.VISIBILITY_RANGE_FADE_DISABLED
-				root.add_child(mmi)
+				root.add_child(_cell_node(mesh, xfs, q, "S%d_%d_%d" % [ri, cx, cz]))
 				total += xfs.size()
 	root.set_meta(&"count", total)
 	return root
+
+## Instances at given transforms (crop rows and the like), binned into 20 m cells like build(); keeps
+## each with probability Quality.grass_density(q).
+static func from_transforms(xfs: Array[Transform3D], mesh: Mesh, q := -1, name := "Rows") -> Node3D:
+	var root := Node3D.new()
+	root.name = name
+	var keep := Quality.grass_density(q)
+	var rng := RandomNumberGenerator.new()
+	rng.seed = 31
+	var cells := {}
+	for xf in xfs:
+		if keep < 1.0 and rng.randf() >= keep:
+			continue
+		var k := Vector2i(floori(xf.origin.x / CELL), floori(xf.origin.z / CELL))
+		if not cells.has(k):
+			cells[k] = [] as Array[Transform3D]
+		(cells[k] as Array[Transform3D]).append(xf)
+	var total := 0
+	for k: Vector2i in cells:
+		var list: Array[Transform3D] = cells[k]
+		root.add_child(_cell_node(mesh, list, q, "%s_%d_%d" % [name, k.x, k.y]))
+		total += list.size()
+	root.set_meta(&"count", total)
+	return root
+
+static func _cell_node(mesh: Mesh, xfs: Array[Transform3D], q: int, n: String) -> MultiMeshInstance3D:
+	var mm := MultiMesh.new()
+	mm.transform_format = MultiMesh.TRANSFORM_3D
+	mm.mesh = mesh
+	mm.instance_count = xfs.size()
+	for i in xfs.size():
+		mm.set_instance_transform(i, xfs[i])
+	var mmi := MultiMeshInstance3D.new()
+	mmi.name = n
+	mmi.multimesh = mm
+	mmi.set_meta(&"xforms", xfs)
+	mmi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	mmi.visibility_range_end = Quality.grass_range(q)
+	mmi.visibility_range_end_margin = 4.0
+	return mmi
 
 ## Every instance under a built scatter as [transform, mesh] (transforms are also kept as meta, since
 ## the headless renderer does not store MultiMesh buffers).

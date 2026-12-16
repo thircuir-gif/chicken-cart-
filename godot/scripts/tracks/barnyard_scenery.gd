@@ -12,6 +12,9 @@ class Ctx:
 	var life: Node3D
 	var rng := RandomNumberGenerator.new()
 	var mats := {}
+	var q := Quality.HIGH          # detail level the dressing is built for
+	var spots: Array[Vector4] = [] # placed props: x, y, z, radius (the dressing keeps them apart)
+	var zone: Callable             # section of a ground point (BarnyardSections.zone_grid)
 	func ground(x: float, z: float) -> float:
 		return TerrainBuilder.height_at(t.terrain, x, z)
 	func at(d: float, lateral: float) -> Vector3:
@@ -24,9 +27,10 @@ class Ctx:
 			mats[key] = ClayLook.make(c, kind)
 		return mats[key]
 
-static func build(t: Barnyard) -> Node3D:
+static func build(t: Barnyard, q := -1) -> Node3D:
 	var c := Ctx.new()
 	c.t = t
+	c.q = Quality.props(q)
 	c.rng.seed = SEED
 	c.root = Node3D.new()
 	c.root.name = "Scenery"
@@ -41,21 +45,8 @@ static func build(t: Barnyard) -> Node3D:
 	_fences_and_hay(c)
 	_pond(c)
 	_animals(c)
-	_grass(c)
+	BarnyardDressing.dress(c)
 	return c.root
-
-## Clay grass everywhere off the road (MultiMesh, amount and draw distance from Quality).
-static func _grass(c: Ctx, q := -1) -> void:
-	var rules: Array[Dictionary] = [
-		{mesh = GrassMesh.clump(16, 0.3, 1, 0.45), per_m2 = 0.45, scale = Vector2(0.8, 1.3)},
-		{mesh = GrassMesh.clump(9, 0.42, 2, 0.3), per_m2 = 0.25, scale = Vector2(0.8, 1.2)},
-	]
-	var g: Array = c.t.terrain.get_meta(&"grid")
-	var lo: Vector2 = g[0]
-	var area := AABB(Vector3(lo.x, -10.0, lo.y), Vector3((int(g[2]) - 1) * g[1], 40.0, (int(g[3]) - 1) * g[1]))
-	var s := Scatter.build(area, rules, scatter_keep(c.t), c.ground, q, {edge = Scatter.road_edge(c.t.path, road_approx(c.t))})
-	s.name = "Grass"
-	c.root.add_child(s)
 
 # --- placement ----------------------------------------------------------------
 
@@ -85,7 +76,7 @@ static func road_approx(t: Barnyard) -> Callable:
 	return func(p: Vector3) -> float: return TerrainBuilder.road_edge_at(t.terrain, p.x, p.z)
 
 ## True if a prop of `radius` at `p` keeps clear of the road, the shortcuts, the barn and the pond.
-static func clear(c: Ctx, p: Vector3, radius: float, inside_barn := false) -> bool:
+static func clear(c: Ctx, p: Vector3, radius: float, inside_barn := false, water_ok := false) -> bool:
 	var pr := c.t.path.project(p)
 	if absf(pr.lateral) - pr.width * 0.5 - radius < 1.0 and absf(p.y - pr.y) < 4.0:
 		return false
@@ -100,7 +91,7 @@ static func clear(c: Ctx, p: Vector3, radius: float, inside_barn := false) -> bo
 	if not inside_barn and _in_barn(c, p, radius + 2.0):
 		return false
 	var pond := c.t.find_element(&"pond") as Node3D
-	if pond != null and Vector2(p.x - pond.position.x, p.z - pond.position.z).length() < 15.0 + radius:
+	if pond != null and not water_ok and Vector2(p.x - pond.position.x, p.z - pond.position.z).length() < 15.0 + radius:
 		return false
 	return true
 
@@ -128,8 +119,8 @@ static func in_barn(t: Barnyard, p: Vector3, margin: float) -> bool:
 	return l.x > lo - margin and l.x < hi + margin and l.y > -margin - 16.0 and l.y < depth + margin
 
 ## Places model `n` at p (on the ground), facing `yaw`. Solid props get a trunk/box collider.
-static func place(c: Ctx, n: String, p: Vector3, yaw: float, radius: float, solid := false, inside_barn := false) -> Node3D:
-	if not clear(c, p, radius, inside_barn):
+static func place(c: Ctx, n: String, p: Vector3, yaw: float, radius: float, solid := false, inside_barn := false, water_ok := false) -> Node3D:
+	if not clear(c, p, radius, inside_barn, water_ok):
 		return null
 	var m := Models.make(n)
 	if m == null:
@@ -139,6 +130,9 @@ static func place(c: Ctx, n: String, p: Vector3, yaw: float, radius: float, soli
 	m.position = p
 	m.rotation.y = yaw
 	m.set_meta(&"radius", radius)
+	m.set_meta(&"section", BarnyardSections.at(c.t, c.t.path.project(p).dist))
+	c.spots.append(Vector4(p.x, p.y, p.z, radius))
+	_draw_distance(m, radius)
 	if solid:
 		var body := StaticBody3D.new()
 		body.set_meta(&"surface", &"wall")
@@ -152,7 +146,23 @@ static func place(c: Ctx, n: String, p: Vector3, yaw: float, radius: float, soli
 		m.add_child(body)
 	return m
 
+## Small things are drawn only nearby and the smallest cast no shadow.
+static func _draw_distance(m: Node3D, radius: float) -> void:
+	var far := 70.0 if radius < 0.7 else (110.0 if radius < 1.5 else (200.0 if radius < 4.0 else 0.0))
+	for g: GeometryInstance3D in m.find_children("*", "GeometryInstance3D", true, false):
+		g.visibility_range_end = far
+		if radius < 0.7:
+			g.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+
+## True if nothing the dressing placed overlaps a circle of `radius` at `p` (`gap` m between them).
+static func free_of_props(c: Ctx, p: Vector3, radius: float, gap := 0.5) -> bool:
+	for s in c.spots:
+		if Vector2(s.x - p.x, s.z - p.z).length() < s.w + radius + gap:
+			return false
+	return true
+
 ## Places a decoration without a footprint (fences, hay piles by the road): it is not checked as a prop.
+## Tagged `structure` (fences, posts): not counted as dressing.
 static func decorate(c: Ctx, n: String, p: Vector3, yaw: float) -> Node3D:
 	var m := Models.make(n)
 	if m == null:
@@ -160,6 +170,8 @@ static func decorate(c: Ctx, n: String, p: Vector3, yaw: float) -> Node3D:
 	c.root.add_child(m)
 	m.position = p
 	m.rotation.y = yaw
+	m.set_meta(&"structure", true)
+	m.set_meta(&"section", BarnyardSections.at(c.t, c.t.path.project(p).dist))
 	return m
 
 static func _yaw_facing(from: Vector3, to: Vector3) -> float:
@@ -329,7 +341,7 @@ static func _buildings(c: Ctx) -> void:
 	var hw := t.path.width_at(d) * 0.5
 	var p := _side_spot(c, d, 10.0, hw + 14.0, -1.0)
 	if p != Vector3.INF:
-		var fh := place(c, "farmhouse", p, _yaw_facing(p, t.path.point_at(d)), 10.0, true)
+		var fh := place(c, "farmhouse2", p, _yaw_facing(p, t.path.point_at(d)), 9.0, true)
 		# washing line and the yard hens beside it
 		var to_road := (t.path.point_at(d) - p)
 		to_road.y = 0.0
@@ -381,7 +393,11 @@ static func _trees(c: Ctx) -> void:
 		var lat := side * (t.path.width_at(d) * 0.5 + c.rng.randf_range(12.0, 70.0))
 		var p := c.at(d, lat)
 		var kind := "tree_oak" if c.rng.randf() < 0.7 else "tree_apple"
-		var tr := place(c, kind, p, c.rng.randf() * TAU, 3.0, true)
+		var yaw := c.rng.randf() * TAU
+		if placed % 3 > c.q:  # a third of the trees on LOW, two thirds on MEDIUM
+			placed += 1
+			continue
+		var tr := place(c, kind, p, yaw, 3.0, true)
 		if tr != null:
 			var s := c.rng.randf_range(0.85, 1.25)
 			tr.scale = Vector3(s, s, s)
@@ -440,7 +456,7 @@ static func _fences_and_hay(c: Ctx) -> void:
 		var dd: float = t.off(spot[0], spot[1])
 		for k in 3:
 			var p := _side_spot(c, dd + k * 3.0, 1.6, t.path.width_at(dd) * 0.5 + 6.0, 1.0 if k % 2 == 0 else -1.0)
-			if p != Vector3.INF:
+			if p != Vector3.INF and k <= c.q:
 				place(c, "hay_round" if k != 1 else "hay_bale", p, c.rng.randf() * TAU, 1.6, true)
 
 static func _pond(c: Ctx) -> void:

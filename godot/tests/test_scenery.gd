@@ -9,11 +9,72 @@ const FARM := ["farmhouse", "windmill", "tree_oak", "tree_apple", "hay_round", "
 	"tractor", "muck_spreader", "pig", "cow", "goat", "dog", "crow", "cat", "duck", "hen", "farmer",
 	"egg", "corn_cob", "bee", "muck_bucket", "fox_mask"]
 
-func _dressed() -> Barnyard:
+func _dressed(q := Quality.HIGH) -> Barnyard:
 	var t := Barnyard.new()
 	stage.add_child(t)
-	t.add_scenery()
+	t.add_scenery(q)
 	return t
+
+func _props(t: Barnyard) -> Array:
+	return t.scenery.get_children().filter(func(n: Node) -> bool: return n.has_meta(&"radius"))
+
+func _per_section(t: Barnyard) -> Dictionary:
+	var out := {}
+	for o in BarnyardSections.ORDER:
+		out[o[0]] = 0
+	for p: Node in _props(t):
+		if p.has_meta(&"structure"):
+			continue
+		var id: StringName = p.get_meta(&"section", &"")
+		out[id] = out.get(id, 0) + 1
+	return out
+
+func test_sections_cover_lap() -> void:
+	var t := Barnyard.new()
+	stage.add_child(t)
+	var rs := BarnyardSections.ranges(t)
+	T.eq(rs.size(), 7, "seven sections")
+	var total := 0.0
+	for i in rs.size():
+		T.near(rs[i].to, rs[(i + 1) % rs.size()].from, 0.001, "%s joins the next" % rs[i].id)
+		total += BarnyardSections.length_of(t, rs[i])
+	T.near(total, t.path.length, 0.5, "the sections add up to the lap")
+	T.eq(BarnyardSections.at(t, t.off(&"rampTop", 0.0)), &"barn", "the ramp is in the barn")
+	T.eq(BarnyardSections.at(t, 1.0), &"green", "the start is on the green")
+
+func test_every_section_dressed() -> void:
+	var t := _dressed(Quality.HIGH)
+	var n := _per_section(t)
+	for o in BarnyardSections.ORDER:
+		T.ok(n[o[0]] >= 15, "%s has 15+ props on HIGH (%d)" % [o[0], n[o[0]]])
+	var none: int = n.get(&"", 0)
+	T.eq(none, 0, "every prop knows its section")
+
+func test_low_lighter() -> void:
+	var hi := _per_section(_dressed(Quality.HIGH))
+	var lo := _per_section(_dressed(Quality.LOW))
+	for o in BarnyardSections.ORDER:
+		var id: StringName = o[0]
+		T.ok(lo[id] >= 5 and lo[id] <= hi[id] * 0.5, "%s LOW %d vs HIGH %d" % [id, lo[id], hi[id]])
+
+func test_no_empty_stretch() -> void:
+	var t := _dressed(Quality.HIGH)
+	var spots: Array[Vector3] = []
+	for p: Node3D in _props(t):
+		spots.append(p.global_position)
+	var empty: Array[String] = []
+	var d := 0.0
+	while d < t.path.length:
+		var c := t.path.point_at(d)
+		var near := false
+		for s in spots:
+			if Vector2(s.x - c.x, s.z - c.z).length() < 25.0:
+				near = true
+				break
+		if not near:
+			empty.append("%.0f m (%s)" % [d, BarnyardSections.at(t, d)])
+		d += 10.0
+	T.eq(empty.size(), 0, "a prop within 25 m all round the lap: %s" % str(empty))
 
 func test_farm_models_load() -> void:
 	for n in FARM:
@@ -32,8 +93,8 @@ func test_farm_models_load() -> void:
 func test_scenery_not_on_road() -> void:
 	var t := _dressed()
 	await H.steps(tree, 2)
-	var props := t.scenery.get_children().filter(func(n: Node) -> bool: return n.has_meta(&"radius"))
-	T.ok(props.size() > 40, "plenty of scenery: %d props" % props.size())
+	var props := _props(t)
+	T.ok(props.size() >= 150, "plenty of scenery: %d props" % props.size())
 	var bad: Array[String] = []
 	for p: Node3D in props:
 		var r: float = p.get_meta(&"radius")
