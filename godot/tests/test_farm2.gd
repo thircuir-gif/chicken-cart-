@@ -57,3 +57,30 @@ func test_vertex_ao_present() -> void:
 	var mat := mi.get_active_material(0) as ShaderMaterial
 	T.ok(mat != null and mat.get_shader_parameter("use_vertex_ao") == true, "shader uses the AO")
 	m.free()
+
+const PROPS := ["beam_set", "hay_loft", "ladder", "lantern", "tool_rack", "cart_wheel", "sacks", "stall2",
+	"tractor2", "farm_truck", "trailer", "bicycle", "wheelbarrow", "milk_float",
+	"churn", "bucket", "sack", "crate2", "barrel", "watering_can", "pitchfork", "oil_drum", "tyre", "gas_bottle",
+	"signpost", "letterbox", "scarecrow", "gate2", "wall_stone", "hedge", "bunting", "notice_board", "band_stand",
+	"hay_stand", "jetty", "rowing_boat", "water_mill", "trough", "muck_heap"]
+const VEHICLES := ["tractor2", "farm_truck", "trailer", "bicycle", "wheelbarrow", "milk_float"]
+const BIG_PROPS := ["bunting", "hay_loft", "stall2", "band_stand", "hay_stand", "jetty", "water_mill", "beam_set"]
+
+func test_props_load() -> void:
+	for n in PROPS:
+		T.ok(Models.exists(n), "%s exists" % n)
+		var m := Models.make(n)
+		if m == null:
+			continue
+		var cap := 6000 if n in VEHICLES or n in BIG_PROPS else 1500
+		T.ok(tris(m) <= cap, "%s within %d triangles: %d" % [n, cap, tris(m)])
+		m.free()
+	var mill := Models.make("water_mill")
+	T.ok(mill != null and mill.find_child("wheel", true, false) != null, "water mill has a turning wheel")
+	var lamp := Models.make("lantern")
+	T.ok(lamp != null and lamp.find_child("light", true, false) != null, "lantern has a light anchor")
+	var tr := Models.make("tractor2")
+	T.ok(tr != null and tr.find_children("wheels_*", "", true, false).size() >= 4, "tractor has four wheels")
+	for n in [mill, lamp, tr]:
+		if n != null:
+			n.free()

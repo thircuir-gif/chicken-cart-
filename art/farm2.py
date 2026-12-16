@@ -37,7 +37,12 @@ def mats():
         leaf=k("clay", "leaf", 0x5E8F3A), leaf2=k("clay", "leaf2", 0x7AA346), soil=k("clay", "soil", 0x5C3B1E),
         fl_red=k("clay", "flower_red", 0xD8433A), fl_yellow=k("clay", "flower_yellow", 0xF2C84B),
         fl_pink=k("clay", "flower_pink", 0xF2A7B0), fl_purple=k("clay", "flower_purple", 0x8E5CB5), fl_white=k("clay", "flower_white", 0xF8F4EA),
-        black=k("clay", "black", 0x1F1A17), sign=k("wood", "sign", 0x2F4A3A), gold=k("clay", "gold", 0xE5B53A),
+        black=k("clay", "black", 0x1F1A17), rubber=k("clay", "rubber", 0x2A2522), hessian=k("cloth", "hessian", 0xC9A876),
+        rope=k("straw", "rope", 0xB9A27A), truck=k("metal", "truck", 0x6F8FA0), float_white=k("metal", "white", 0xEDEAE2),
+        iron=k("metal", "iron", 0x4A4744), canvas=k("cloth", "canvas", 0x8E8F62), muck=k("clay", "muck", 0x5C3B1E),
+        fl_blue=k("cloth", "flag_blue", 0x3D6FB0), flag_red=k("cloth", "flag_red", 0xC8453A), flag_yellow=k("cloth", "flag_yellow", 0xF2C84B),
+        flag_green=k("cloth", "flag_green", 0x4E9A4A), flag_white=k("cloth", "flag_white", 0xF1EAD8), skin=k("clay", "skin", 0xE9B48F),
+        denim=k("cloth", "denim", 0x46618A), shirt=k("cloth", "shirt", 0xC8453A), hat=k("straw", "hat", 0xD8B96A), sign=k("wood", "sign", 0x2F4A3A), gold=k("clay", "gold", 0xE5B53A),
     )
 
 
@@ -360,10 +365,488 @@ def outhouse(m):
     return build("outhouse", o, seed=12, sag=0.03)
 
 
+# --- barn dressing ----------------------------------------------------------------------------
+
+def beam_set(m):   # roof trusses for the inside of the big barn: three A-frames 6 m apart, 14 m wide
+    o = []
+    for y in (-6.0, 0.0, 6.0):
+        o.append(slab("tie", m["frame"], (0, y, 0), (14, 0.35, 0.35), seg=1.5, bevel=0.05))
+        for s in (-1, 1):
+            o.append(slab("rafter", m["frame"], (s * 3.5, y, 1.9), (7.96, 0.3, 0.3), seg=1.5, bevel=0.05, rot=(0, s * 0.497, 0)))
+        o.append(slab("king", m["frame"], (0, y, 1.9), (0.3, 0.3, 3.8), seg=1, bevel=0.04))
+    o.append(slab("purlin", m["frame"], (0, 0, 3.8), (0.3, 13, 0.3), seg=1.5, bevel=0.04))
+    return build("beam_set", o, seed=20, ao=False)
+
+
+def hay_loft(m):   # a 6x4 m platform on posts with hay on top, deck 3 m up
+    o = [slab("deck", m["oak"], (0, 0, 3.0), (6, 4, 0.2), seg=0.6, bevel=0.03)]
+    for x in (-2.8, 2.8):
+        for y in (-1.8, 1.8):
+            o.append(slab("post", m["frame"], (x, y, 1.45), (0.3, 0.3, 2.9), seg=1, bevel=0.04))
+    o.append(slab("rail", m["frame"], (0, 1.95, 3.6), (6, 0.12, 0.12), seg=1.5, bevel=0.0))
+    for i in range(7):
+        x, y = -2.3 + (i % 4) * 1.5, -1.0 + (i // 4) * 1.4
+        o.append(rounded_box("bale", m["straw"], (x, y, 3.45), (1.2, 0.7, 0.6), bevel=0.25, subdiv=0, lumps=0.03, seed=i))
+    o.append(blob("loose", m["straw"], (1.6, 1.2, 3.3), (1.2, 0.8, 0.4), lumps=0.05, subdiv=0, segments=10))
+    return build("hay_loft", o, seed=21)
+
+
+def ladder(m):
+    o = [slab("rail", m["oak"], (s * 0.25, 0, 1.6), (0.08, 0.08, 3.2), seg=1, bevel=0.01) for s in (-1, 1)]
+    for i in range(9):
+        o.append(slab("rung", m["oak"], (0, 0, 0.3 + i * 0.35), (0.5, 0.06, 0.06), seg=1, bevel=0.0))
+    return build("ladder", o, seed=22, sag=0.02)
+
+
+def lantern(m):
+    o = [cylinder("base", m["iron"], (0, 0, 0.03), 0.13, 0.06, axis="Z", subdiv=0, segments=10),
+         cylinder("glass", m["glass"], (0, 0, 0.2), 0.1, 0.28, axis="Z", subdiv=0, segments=10),
+         cone("top", m["iron"], (0, 0, 0.4), 0.14, 0.04, 0.14, subdiv=0),
+         capsule("handle", m["iron"], (-0.08, 0, 0.48), (0.08, 0, 0.48), 0.015, subdiv=0)]
+    for a in range(3):
+        x, y = math.cos(a * 2.1) * 0.11, math.sin(a * 2.1) * 0.11
+        o.append(slab("strut", m["iron"], (x, y, 0.2), (0.02, 0.02, 0.3), seg=1, bevel=0.0))
+    return build("lantern", o, anchors={"light": (0, 0, 0.2)}, seed=23, sag=0.0, lumps=0.005)
+
+
+def tool_rack(m):   # a board on the wall with tools hanging
+    o = [slab("board", m["oak"], (0, 0, 1.4), (2.4, 0.1, 1.2), seg=0.6, bevel=0.02)]
+    o.append(capsule("rake", m["light_wood"], (-0.9, 0.12, 0.3), (-0.9, 0.12, 1.9), 0.03, subdiv=0))
+    o.append(slab("rakehead", m["iron"], (-0.9, 0.14, 0.3), (0.5, 0.06, 0.08), seg=1, bevel=0.0))
+    o.append(capsule("spade", m["light_wood"], (-0.3, 0.12, 0.6), (-0.3, 0.12, 1.9), 0.03, subdiv=0))
+    o.append(slab("blade", m["galv"], (-0.3, 0.13, 0.45), (0.25, 0.04, 0.35), seg=1, bevel=0.03))
+    o.append(blob("coil", m["rope"], (0.4, 0.18, 1.5), (0.3, 0.08, 0.3), lumps=0.02, subdiv=0, segments=10))
+    o.append(slab("saw", m["galv"], (0.95, 0.13, 1.3), (0.6, 0.02, 0.2), seg=1, bevel=0.0))
+    return build("tool_rack", o, seed=24)
+
+
+def wheel_parts(m, name, r, w, spokes=0, rim=None, tyre=True):
+    rim = rim or m["iron"]
+    o = []
+    if tyre:
+        o.append(cylinder(name + "_tyre", m["rubber"], (0, 0, 0), r, w, axis="X", subdiv=0, segments=18, bevel=0.35))
+        o.append(cylinder(name + "_hub", rim, (0, 0, 0), r * 0.55, w * 1.08, axis="X", subdiv=0, segments=12, bevel=0.2))
+    else:
+        o.append(cylinder(name + "_rim", rim, (0, 0, 0), r, w, axis="X", subdiv=0, segments=18, bevel=0.2))
+    for i in range(spokes):
+        a = i * math.pi * 2 / spokes
+        o.append(slab(name + "_spoke", rim, (w * 0.4, 0, 0), (0.05, 0.06, r * 1.8), seg=2, bevel=0.0, rot=(a, 0, 0)))
+    return o
+
+
+def cart_wheel(m):   # an old wooden wheel leaning on a wall
+    o = wheel_parts(m, "cw", 0.6, 0.1, spokes=8, rim=m["oak"], tyre=False)
+    o.append(cylinder("cwhub", m["frame"], (0, 0, 0), 0.12, 0.2, axis="X", subdiv=0, segments=10))
+    put(o, (0, 0, 0.6))
+    for p in o:
+        p.matrix_basis = Matrix.Rotation(0.25, 4, "Y") @ p.matrix_basis
+    return build("cart_wheel", o, seed=25)
+
+
+def sacks(m):
+    o = []
+    for i, (x, y, z, r) in enumerate([(-0.4, 0, 0.35, 0), (0.4, 0.05, 0.35, 0.3), (0, 0, 0.95, 1.4), (0.1, 0.6, 0.35, 0.8)]):
+        o.append(blob("sack", m["hessian"], (x, y, z), (0.38, 0.3, 0.38), rot=(0, 0, r), lumps=0.04, subdiv=0, seed=i, segments=12))
+        o.append(blob("tie", m["rope"], (x, y, z + 0.36), (0.1, 0.1, 0.08), lumps=0.0, subdiv=0, segments=6))
+    return build("sacks", o, seed=26)
+
+
+def stall2(m):   # a cattle stall: low wooden walls, gate, manger, straw
+    o = []
+    for s in (-1, 1):
+        o.append(slab("side", m["oak"], (s * 1.6, 0, 0.7), (0.12, 3.4, 1.4), seg=0.5, bevel=0.03))
+    o.append(slab("back", m["oak"], (0, -1.7, 0.7), (3.2, 0.12, 1.4), seg=0.5, bevel=0.03))
+    for x in (-1.0, 1.0):
+        o.append(slab("gate", m["white_wood"], (x * 0.75, 1.7, 0.6), (1.4, 0.08, 1.1), seg=0.5, bevel=0.02))
+    o.append(slab("manger", m["frame"], (0, -1.45, 0.9), (2.0, 0.4, 0.35), seg=0.5, bevel=0.03))
+    o.append(blob("hayin", m["straw"], (0, -1.45, 1.1), (0.9, 0.2, 0.2), lumps=0.04, subdiv=0, segments=10))
+    o.append(slab("bedding", m["straw"], (0, 0, 0.05), (3.0, 3.2, 0.1), seg=0.5, bevel=0.03))
+    return build("stall2", o, seed=27)
+
+
+# --- vehicles (each wheel a separate child named wheels_* so the game can turn it) -------------------
+
+def _wheels(m, spots):
+    kids = {}
+    for name, (x, y, r, w) in spots.items():
+        parts = wheel_parts(m, name, r, w)
+        put(parts, (x, y, r))
+        kids["wheels_" + name] = ((x, y, r), parts)
+    return kids
+
+
+def tractor2(m):
+    g, red = m["green_metal"], m["red_metal"]
+    o = [slab("bonnet", g, (0, 1.2, 1.2), (1.1, 2.2, 0.9), seg=0.5, bevel=0.18),
+         slab("grille", m["iron"], (0, 2.32, 1.15), (0.9, 0.06, 0.7), seg=1, bevel=0.02),
+         slab("chassis", m["iron"], (0, 0.4, 0.7), (1.0, 3.4, 0.3), seg=0.6, bevel=0.05),
+         slab("seatbase", g, (0, -0.6, 1.2), (1.2, 0.9, 0.5), seg=0.5, bevel=0.1),
+         blob("seat", m["rubber"], (0, -0.75, 1.55), (0.3, 0.3, 0.12), lumps=0.0, subdiv=0, segments=10),
+         capsule("column", m["iron"], (0, 0.1, 1.3), (0, -0.2, 1.9), 0.04, subdiv=0),
+         cylinder("steer", m["rubber"], (0, -0.24, 1.92), 0.22, 0.04, axis="Z", subdiv=0, segments=12, bevel=0.4),
+         cylinder("exhaust", m["iron"], (0.35, 1.6, 2.0), 0.07, 1.0, axis="Z", subdiv=0, segments=8)]
+    for s in (-1, 1):
+        o.append(slab("mudguard", g, (s * 0.95, -0.8, 1.55), (0.5, 1.4, 0.1), seg=0.5, bevel=0.03))
+        o.append(blob("lamp", m["fl_yellow"], (s * 0.35, 2.33, 1.45), (0.1, 0.05, 0.1), lumps=0.0, subdiv=0, segments=8))
+    kids = _wheels(m, {"rl": (-0.95, -0.8, 0.75, 0.45), "rr": (0.95, -0.8, 0.75, 0.45),
+                       "fl": (-0.75, 1.6, 0.42, 0.28), "fr": (0.75, 1.6, 0.42, 0.28)})
+    for k in kids.values():
+        for p in k[1]:
+            if p.name.endswith("_hub") or "_hub" in p.name:
+                p.data.materials[0] = red
+    return build("tractor2", o, children=kids, seed=30, sag=0.008)
+
+
+def farm_truck(m):   # a boxy little farm truck of our own design: round lamps, flat bed
+    t = m["truck"]
+    o = [slab("chassis", m["iron"], (0, 0, 0.55), (1.6, 4.2, 0.25), seg=0.7, bevel=0.05),
+         slab("bonnet", t, (0, 1.4, 1.0), (1.6, 1.3, 0.7), seg=0.5, bevel=0.15),
+         slab("cab", t, (0, 0.25, 1.4), (1.6, 1.1, 1.5), seg=0.5, bevel=0.15),
+         slab("windscreen", m["glass"], (0, 0.82, 1.75), (1.4, 0.06, 0.6), seg=1, bevel=0.02),
+         slab("bed", m["oak"], (0, -1.2, 0.85), (1.7, 2.0, 0.12), seg=0.5, bevel=0.03),
+         slab("grille", m["iron"], (0, 2.06, 1.0), (1.1, 0.06, 0.5), seg=1, bevel=0.02),
+         slab("bumper", m["iron"], (0, 2.15, 0.6), (1.8, 0.12, 0.15), seg=1, bevel=0.03)]
+    for s in (-1, 1):
+        o.append(slab("bedside", m["oak"], (s * 0.82, -1.2, 1.1), (0.08, 2.0, 0.45), seg=0.5, bevel=0.02))
+        o.append(blob("headlamp", m["fl_white"], (s * 0.6, 2.08, 1.15), (0.13, 0.06, 0.13), lumps=0.0, subdiv=0, segments=10))
+        o.append(slab("sidewin", m["glass"], (s * 0.81, 0.25, 1.75), (0.06, 0.8, 0.5), seg=1, bevel=0.01))
+        o.append(slab("wing", t, (s * 0.85, 1.4, 0.75), (0.3, 1.0, 0.2), seg=0.5, bevel=0.06))
+    o.append(blob("sack1", m["hessian"], (0.3, -1.4, 1.15), (0.3, 0.25, 0.25), lumps=0.03, subdiv=0, segments=10))
+    o.append(cylinder("churn1", m["galv"], (-0.35, -1.6, 1.25), 0.2, 0.7, axis="Z", subdiv=0, segments=12))
+    kids = _wheels(m, {"fl": (-0.8, 1.4, 0.42, 0.25), "fr": (0.8, 1.4, 0.42, 0.25),
+                       "rl": (-0.8, -1.3, 0.42, 0.25), "rr": (0.8, -1.3, 0.42, 0.25)})
+    return build("farm_truck", o, children=kids, seed=31, sag=0.01)
+
+
+def trailer(m):
+    o = [slab("bed", m["oak"], (0, 0, 0.9), (1.9, 3.2, 0.15), seg=0.5, bevel=0.03),
+         slab("hitch", m["iron"], (0, 2.1, 0.7), (0.12, 1.2, 0.12), seg=0.5, bevel=0.0)]
+    for s in (-1, 1):
+        o.append(slab("side", m["oak"], (s * 0.92, 0, 1.25), (0.08, 3.2, 0.6), seg=0.5, bevel=0.02))
+    o.append(slab("tail", m["oak"], (0, -1.58, 1.25), (1.9, 0.08, 0.6), seg=0.5, bevel=0.02))
+    for i in range(3):
+        o.append(rounded_box("bale", m["straw"], (-0.4 + i * 0.4, -0.5 + i * 0.5, 1.35), (1.0, 0.6, 0.55), bevel=0.25, subdiv=0, lumps=0.03, seed=i))
+    kids = _wheels(m, {"l": (-1.05, 0, 0.5, 0.25), "r": (1.05, 0, 0.5, 0.25)})
+    return build("trailer", o, children=kids, seed=32)
+
+
+def bicycle(m):   # leaning on its stand, with a basket
+    f = m["red_metal"]
+    o = [capsule("top", f, (0, -0.35, 0.85), (0, 0.35, 0.85), 0.025, subdiv=0),
+         capsule("down", f, (0, 0.35, 0.85), (0, 0.0, 0.35), 0.025, subdiv=0),
+         capsule("seatpost", f, (0, -0.35, 0.85), (0, -0.05, 0.35), 0.025, subdiv=0),
+         capsule("fork", f, (0, 0.38, 0.95), (0, 0.5, 0.35), 0.02, subdiv=0),
+         blob("saddle", m["rubber"], (0, -0.38, 0.95), (0.06, 0.12, 0.03), lumps=0.0, subdiv=0, segments=8),
+         capsule("bars", m["iron"], (-0.25, 0.36, 1.0), (0.25, 0.36, 1.0), 0.02, subdiv=0),
+         slab("basket", m["straw"], (0, 0.55, 0.95), (0.35, 0.28, 0.22), seg=0.5, bevel=0.03)]
+    for y in (-0.5, 0.5):
+        o.append(cylinder("wheel", m["rubber"], (0, y, 0.35), 0.33, 0.04, axis="X", subdiv=0, segments=16, bevel=0.3))
+        o.append(cylinder("rim", m["galv"], (0, y, 0.35), 0.29, 0.03, axis="X", subdiv=0, segments=16, bevel=0.1))
+    return build("bicycle", o, seed=33, sag=0.0, lumps=0.005)
+
+
+def wheelbarrow(m):
+    o = [slab("tray", m["green_metal"], (0, 0.1, 0.55), (0.65, 0.95, 0.35), seg=0.4, bevel=0.1),
+         blob("load", m["muck"], (0, 0.1, 0.72), (0.28, 0.4, 0.12), lumps=0.03, subdiv=0, segments=10)]
+    for s in (-1, 1):
+        o.append(capsule("handle", m["light_wood"], (s * 0.22, 0.4, 0.35), (s * 0.28, -0.9, 0.6), 0.03, subdiv=0))
+        o.append(capsule("leg", m["iron"], (s * 0.22, -0.3, 0.4), (s * 0.22, -0.35, 0.0), 0.02, subdiv=0))
+    o += put(wheel_parts(m, "wb", 0.2, 0.08), (0, 0.65, 0.2))
+    return build("wheelbarrow", o, seed=34)
+
+
+def milk_float(m):   # a little electric milk van with crates of bottles
+    w = m["float_white"]
+    o = [slab("chassis", m["iron"], (0, 0, 0.45), (1.4, 3.2, 0.2), seg=0.7, bevel=0.04),
+         slab("cab", w, (0, 1.0, 1.2), (1.4, 1.1, 1.5), seg=0.5, bevel=0.15),
+         slab("stripe", m["red_metal"], (0, 1.0, 0.75), (1.44, 1.14, 0.18), seg=0.5, bevel=0.05),
+         slab("windscreen", m["glass"], (0, 1.57, 1.55), (1.2, 0.05, 0.55), seg=1, bevel=0.02),
+         slab("roof", w, (0, -0.2, 2.0), (1.5, 3.3, 0.1), seg=0.7, bevel=0.04),
+         slab("deck", m["galv"], (0, -0.6, 0.6), (1.4, 2.0, 0.1), seg=0.7, bevel=0.02)]
+    for x in (-0.68, 0.68):
+        for y in (-1.6, 0.3):
+            o.append(slab("pillar", w, (x, y, 1.3), (0.06, 0.06, 1.4), seg=1, bevel=0.0))
+    for i in range(4):
+        x, y = -0.32 + (i % 2) * 0.64, -1.1 + (i // 2) * 0.7
+        o.append(slab("crate", m["red_metal"], (x, y, 0.85), (0.55, 0.55, 0.4), seg=0.5, bevel=0.03))
+        for j in range(4):
+            o.append(cylinder("bottle", m["fl_white"], (x - 0.12 + (j % 2) * 0.24, y - 0.12 + (j // 2) * 0.24, 1.15), 0.05, 0.22,
+                              axis="Z", subdiv=0, segments=6, bevel=0.3))
+    kids = _wheels(m, {"fl": (-0.7, 1.0, 0.3, 0.18), "fr": (0.7, 1.0, 0.3, 0.18),
+                       "rl": (-0.7, -1.0, 0.3, 0.18), "rr": (0.7, -1.0, 0.3, 0.18)})
+    return build("milk_float", o, children=kids, seed=35, sag=0.006)
+
+
+# --- clutter -------------------------------------------------------------------------------
+
+def churn(m):
+    o = [cylinder("body", m["galv"], (0, 0, 0.35), 0.2, 0.7, axis="Z", subdiv=0, segments=12, bevel=0.15),
+         cone("shoulder", m["galv"], (0, 0, 0.78), 0.2, 0.1, 0.18, subdiv=0),
+         cylinder("lid", m["galv"], (0, 0, 0.9), 0.12, 0.08, axis="Z", subdiv=0, segments=10, bevel=0.3)]
+    for s in (-1, 1):
+        o.append(capsule("handle", m["iron"], (s * 0.2, -0.06, 0.65), (s * 0.2, 0.06, 0.65), 0.02, subdiv=0))
+    return build("churn", o, seed=40, lumps=0.006)
+
+
+def bucket(m):
+    o = [cone("pail", m["galv"], (0, 0, 0.18), 0.13, 0.17, 0.36, subdiv=0),
+         capsule("bail", m["iron"], (-0.17, 0, 0.36), (0.17, 0, 0.36), 0.01, subdiv=0),
+         cylinder("water", m["glass"], (0, 0, 0.32), 0.15, 0.02, axis="Z", subdiv=0, segments=10)]
+    return build("bucket", o, seed=41, lumps=0.005)
+
+
+def sack(m):
+    o = [blob("sack", m["hessian"], (0, 0, 0.38), (0.3, 0.24, 0.4), lumps=0.04, subdiv=0, segments=12),
+         blob("neck", m["hessian"], (0, 0, 0.82), (0.1, 0.1, 0.1), lumps=0.0, subdiv=0, segments=8),
+         blob("tie", m["rope"], (0, 0, 0.76), (0.11, 0.11, 0.03), lumps=0.0, subdiv=0, segments=8)]
+    return build("sack", o, seed=42)
+
+
+def crate2(m):
+    o = [slab("box", m["light_wood"], (0, 0, 0.3), (0.7, 0.5, 0.55), seg=0.3, bevel=0.03)]
+    for s in (-1, 1):
+        o.append(slab("cleat", m["oak"], (s * 0.36, 0, 0.3), (0.04, 0.5, 0.55), seg=1, bevel=0.01))
+    for j in range(5):
+        o.append(blob("apple", m["fl_red"] if j % 2 else m["leaf2"], (-0.24 + j * 0.12, (j % 2) * 0.1 - 0.05, 0.6),
+                      (0.07, 0.07, 0.07), lumps=0.0, subdiv=0, segments=7))
+    return build("crate2", o, seed=43)
+
+
+def barrel(m):
+    o = [cylinder("staves", m["oak"], (0, 0, 0.45), 0.33, 0.9, axis="Z", subdiv=0, segments=14, bevel=0.1),
+         blob("bulge", m["oak"], (0, 0, 0.45), (0.36, 0.36, 0.38), lumps=0.0, subdiv=0, segments=14)]
+    for z in (0.12, 0.45, 0.78):
+        o.append(cylinder("hoop", m["iron"], (0, 0, z), 0.35 if z != 0.45 else 0.37, 0.05, axis="Z", subdiv=0, segments=14, bevel=0.2))
+    return build("barrel", o, seed=44)
+
+
+def watering_can(m):
+    o = [cylinder("can", m["green_metal"], (0, 0, 0.17), 0.13, 0.32, axis="Z", subdiv=0, segments=12, bevel=0.2),
+         capsule("spout", m["green_metal"], (0, 0.1, 0.12), (0, 0.38, 0.32), 0.025, subdiv=0),
+         cone("rose", m["green_metal"], (0, 0.4, 0.34), 0.03, 0.06, 0.05, rot=(-1.0, 0, 0), subdiv=0),
+         capsule("handle", m["green_metal"], (0, -0.08, 0.34), (0, 0.06, 0.38), 0.02, subdiv=0)]
+    return build("watering_can", o, seed=45, lumps=0.005)
+
+
+def pitchfork(m):   # leaning, about 1.5 m
+    o = [capsule("shaft", m["light_wood"], (0, 0, 0.35), (0, 0, 1.5), 0.025, subdiv=0),
+         slab("yoke", m["iron"], (0, 0, 0.33), (0.25, 0.03, 0.04), seg=1, bevel=0.0)]
+    for x in (-0.1, 0.0, 0.1):
+        o.append(capsule("tine", m["iron"], (x, 0, 0.33), (x, 0.02, 0.02), 0.012, subdiv=0))
+    put(o, (0, 0, 0))
+    for p in o:
+        p.matrix_basis = Matrix.Rotation(0.25, 4, "X") @ p.matrix_basis
+    return build("pitchfork", o, seed=46, sag=0.0, lumps=0.004)
+
+
+def oil_drum(m):
+    o = [cylinder("drum", m["red_metal"], (0, 0, 0.45), 0.3, 0.9, axis="Z", subdiv=0, segments=14, bevel=0.08)]
+    for z in (0.3, 0.6):
+        o.append(cylinder("rib", m["red_metal"], (0, 0, z), 0.31, 0.03, axis="Z", subdiv=0, segments=14, bevel=0.2))
+    o.append(cylinder("cap", m["iron"], (0.15, 0, 0.91), 0.04, 0.03, axis="Z", subdiv=0, segments=8))
+    return build("oil_drum", o, seed=47, lumps=0.008)
+
+
+def tyre(m):
+    o = [cylinder("tyre", m["rubber"], (0, 0, 0.15), 0.45, 0.3, axis="Z", subdiv=0, segments=18, bevel=0.45),
+         cylinder("hole", m["black"], (0, 0, 0.16), 0.25, 0.31, axis="Z", subdiv=0, segments=14, bevel=0.1),
+         blob("flowers", m["leaf"], (0, 0, 0.3), (0.24, 0.24, 0.1), lumps=0.0, subdiv=0, segments=8)]
+    for i in range(4):
+        o.append(blob("bloom", m[["fl_red", "fl_yellow", "fl_pink", "fl_white"][i]], (math.cos(i * 1.6) * 0.12, math.sin(i * 1.6) * 0.12, 0.38),
+                      (0.06, 0.06, 0.05), lumps=0.0, subdiv=0, segments=6))
+    return build("tyre", o, seed=48)
+
+
+def gas_bottle(m):
+    o = [cylinder("bottle", m["red_metal"], (0, 0, 0.4), 0.16, 0.7, axis="Z", subdiv=0, segments=12, bevel=0.4),
+         cylinder("valve", m["brass"], (0, 0, 0.82), 0.04, 0.1, axis="Z", subdiv=0, segments=8),
+         cylinder("collar", m["red_metal"], (0, 0, 0.8), 0.1, 0.12, axis="Z", subdiv=0, segments=10, bevel=0.1)]
+    return build("gas_bottle", o, seed=49, lumps=0.006)
+
+
+def signpost(m):   # a finger post with three arms
+    o = [slab("post", m["white_wood"], (0, 0, 1.3), (0.14, 0.14, 2.6), seg=1, bevel=0.02),
+         blob("finial", m["white_wood"], (0, 0, 2.65), (0.1, 0.1, 0.1), lumps=0.0, subdiv=0, segments=8)]
+    for i, (z, yaw) in enumerate([(2.3, 0.3), (2.0, 2.2), (1.7, -1.4)]):
+        arm = [slab("arm", m["white_wood"], (0.55, 0, z), (1.0, 0.06, 0.2), seg=1, bevel=0.02),
+               slab("text", m["black"], (0.55, 0.035, z), (0.7, 0.01, 0.06), seg=1, bevel=0.0)]
+        o += put(arm, (0, 0, 0), yaw)
+    return build("signpost", o, seed=50)
+
+
+def letterbox(m):   # a round red post box (our own shape)
+    o = [cylinder("pillar", m["red_metal"], (0, 0, 0.65), 0.25, 1.3, axis="Z", subdiv=0, segments=14, bevel=0.1),
+         blob("cap", m["red_metal"], (0, 0, 1.3), (0.28, 0.28, 0.16), lumps=0.0, subdiv=0, segments=12),
+         slab("slot", m["black"], (0, 0.24, 1.05), (0.25, 0.04, 0.04), seg=1, bevel=0.0),
+         slab("plate", m["fl_white"], (0, 0.245, 0.85), (0.18, 0.02, 0.12), seg=1, bevel=0.0),
+         cylinder("plinth", m["black"], (0, 0, 0.05), 0.3, 0.1, axis="Z", subdiv=0, segments=14)]
+    return build("letterbox", o, seed=51, lumps=0.006)
+
+
+def scarecrow(m):
+    o = [slab("pole", m["oak"], (0, 0, 1.05), (0.09, 0.09, 2.1), seg=1, bevel=0.0),
+         slab("arms", m["oak"], (0, 0, 1.55), (1.6, 0.07, 0.07), seg=1, bevel=0.0),
+         blob("body", m["shirt"], (0, 0, 1.3), (0.32, 0.2, 0.42), lumps=0.04, subdiv=0, segments=10),
+         blob("trousers", m["denim"], (0, 0, 0.8), (0.28, 0.18, 0.25), lumps=0.03, subdiv=0, segments=10),
+         blob("head", m["hessian"], (0, 0, 1.95), (0.2, 0.18, 0.22), lumps=0.03, subdiv=0, segments=10),
+         cylinder("brim", m["hat"], (0, 0, 2.12), 0.34, 0.04, axis="Z", subdiv=0, segments=14, bevel=0.3),
+         cone("crown", m["hat"], (0, 0, 2.22), 0.18, 0.13, 0.18, subdiv=0)]
+    for s in (-1, 1):
+        o.append(blob("sleeve", m["shirt"], (s * 0.55, 0, 1.55), (0.28, 0.11, 0.11), lumps=0.03, subdiv=0, segments=8))
+        o.append(blob("straw", m["straw"], (s * 0.86, 0, 1.53), (0.1, 0.06, 0.08), lumps=0.03, subdiv=0, segments=6))
+        o.append(blob("eye", m["black"], (s * 0.07, 0.17, 1.98), (0.03, 0.02, 0.03), lumps=0.0, subdiv=0, segments=6))
+    o.append(blob("patch", m["fl_yellow"], (0.12, 0.19, 1.2), (0.08, 0.02, 0.08), lumps=0.0, subdiv=0, segments=6))
+    return build("scarecrow", o, seed=52, sag=0.02)
+
+
+def gate2(m):   # a five-bar field gate, 3.6 m
+    o = [slab("hpost", m["oak"], (-1.85, 0, 0.7), (0.2, 0.2, 1.4), seg=1, bevel=0.03),
+         slab("spost", m["oak"], (1.85, 0, 0.7), (0.2, 0.2, 1.4), seg=1, bevel=0.03)]
+    for i in range(5):
+        o.append(slab("bar", m["light_wood"], (0, 0, 0.25 + i * 0.25), (3.5, 0.06, 0.1), seg=1, bevel=0.01))
+    o.append(slab("brace", m["light_wood"], (0, 0, 0.75), (3.6, 0.06, 0.1), seg=1, bevel=0.01, rot=(0, -0.28, 0)))
+    return build("gate2", o, seed=53, sag=0.015)
+
+
+def wall_stone(m):   # a 4 m dry-stone wall segment: piled stones, a row of coping stones
+    rnd = clay.seeded(54)
+    o = [slab("core", m["dark_stone"], (0, 0, 0.45), (4.0, 0.55, 0.9), seg=0.8, bevel=0.1)]
+    for i in range(9):
+        o.append(blob("cope", m["grey"], (-1.8 + i * 0.45, 0, 0.98), (0.12, 0.3, 0.18), rot=(0, rnd.uniform(-0.3, 0.3), 0),
+                      lumps=0.02, subdiv=0, seed=i, segments=8))
+    return build("wall_stone", o, seed=54, sag=0.02, lumps=0.05)
+
+
+def hedge(m):   # a 4 m clipped hedge
+    rnd = clay.seeded(55)
+    o = [slab("core", m["leaf"], (0, 0, 0.7), (4.0, 1.0, 1.4), seg=0.5, bevel=0.3)]
+    for i in range(10):
+        o.append(blob("bump", m[rnd.choice(["leaf", "leaf2"])], (rnd.uniform(-1.8, 1.8), rnd.choice([-0.45, 0.45]), rnd.uniform(0.3, 1.3)),
+                      (0.3, 0.2, 0.25), lumps=0.0, subdiv=0, segments=7))
+    return build("hedge", o, seed=55, sag=0.02, lumps=0.08)
+
+
+def bunting(m):   # an 8 m string of flags between two poles, sagging in the middle
+    o = []
+    for x in (-4.0, 4.0):
+        o.append(capsule("pole", m["white_wood"], (x, 0, 0), (x, 0, 3.0), 0.05, subdiv=0))
+    cols = ["flag_red", "flag_yellow", "fl_blue", "flag_green", "flag_white"]
+    for i in range(16):
+        x = -3.75 + i * 0.5
+        z = 2.85 - 0.6 * (1 - (x / 4.0) ** 2)
+        o.append(prism("flag", m[cols[i % 5]], (x, 0, z), 0.32, 0.02, -0.38))
+    for i in range(16):
+        x0, x1 = -4.0 + i * 0.5, -3.5 + i * 0.5
+        z0, z1 = 2.9 - 0.6 * (1 - (x0 / 4) ** 2), 2.9 - 0.6 * (1 - (x1 / 4) ** 2)
+        o.append(slab("string", m["rope"], ((x0 + x1) / 2, 0, (z0 + z1) / 2), (0.52, 0.02, 0.02), seg=1, bevel=0.0,
+                      rot=(0, -math.atan2(z1 - z0, x1 - x0), 0)))
+    return build("bunting", o, seed=56, sag=0.0, lumps=0.0, ao=False)
+
+
+def notice_board(m):
+    o = [slab("board", m["sign"], (0, 0, 1.4), (1.4, 0.1, 0.9), seg=0.5, bevel=0.03),
+         slab("roof", m["slate"], (0, 0, 1.95), (1.6, 0.4, 0.06), seg=0.5, bevel=0.01)]
+    for x in (-0.65, 0.65):
+        o.append(slab("leg", m["oak"], (x, 0, 0.9), (0.1, 0.1, 1.9), seg=1, bevel=0.01))
+    for i, c in enumerate(["flag_white", "flag_yellow", "fl_pink", "flag_white"]):
+        o.append(slab("poster", m[c], (-0.4 + i * 0.27, 0.06, 1.4 + (i % 2) * 0.12), (0.22, 0.01, 0.3), seg=1, bevel=0.0))
+    return build("notice_board", o, seed=57)
+
+
+def band_stand(m):   # an eight-sided bandstand with a green roof, 5 m across
+    o = [cylinder("plinth", m["stone"], (0, 0, 0.4), 2.6, 0.8, axis="Z", subdiv=0, segments=8, bevel=0.05),
+         cone("roof", m["green_metal"], (0, 0, 4.2), 3.0, 0.2, 1.6, subdiv=0),
+         blob("finial", m["gold"], (0, 0, 5.1), (0.15, 0.15, 0.25), lumps=0.0, subdiv=0, segments=8)]
+    for i in range(8):
+        a = i * math.pi / 4
+        x, y = math.cos(a) * 2.3, math.sin(a) * 2.3
+        o.append(capsule("column", m["white_wood"], (x, y, 0.8), (x, y, 3.4), 0.08, subdiv=0))
+        if i != 2:
+            o.append(slab("rail", m["white_wood"], (x * 0.96, y * 0.96, 1.35), (1.75, 0.06, 0.08), seg=1, bevel=0.0, rot=(0, 0, a + math.pi / 2)))
+    for i in range(4):
+        o.append(slab("step", m["grey"], (0, 2.8 + i * 0.3, 0.6 - i * 0.2), (1.4, 0.35, 0.2), seg=1, bevel=0.02))
+    return build("band_stand", o, seed=58)
+
+
+def hay_stand(m):   # a grandstand of straw bales, 8 m long, three tiers facing +y
+    rnd = clay.seeded(59)
+    o = []
+    for tier in range(3):
+        for i in range(7):
+            o.append(rounded_box("bale", m["straw"], (-3.4 + i * 1.13 + rnd.uniform(-0.05, 0.05), -tier * 0.75, 0.3 + tier * 0.55),
+                                 (1.1, 0.7, 0.55), bevel=0.25, subdiv=0, lumps=0.03, seed=tier * 7 + i))
+    return build("hay_stand", o, seed=59, sag=0.01)
+
+
+def jetty(m):   # 6 m of planks on posts over the pond, 1.6 m wide
+    o = []
+    for i in range(14):
+        o.append(slab("plank", m["oak"], (0, i * 0.43, 0.5), (1.6, 0.38, 0.06), seg=1, bevel=0.01, rot=(0, (i % 3 - 1) * 0.02, 0)))
+    for y in (0.2, 3.0, 5.8):
+        for s in (-1, 1):
+            o.append(cylinder("post", m["frame"], (s * 0.75, y, 0.2), 0.08, 1.4, axis="Z", subdiv=0, segments=8))
+    o.append(blob("coil", m["rope"], (0.5, 5.4, 0.6), (0.18, 0.18, 0.05), lumps=0.0, subdiv=0, segments=8))
+    return build("jetty", o, seed=60, sag=0.012)
+
+
+def rowing_boat(m):
+    o = [blob("hull", m["door_blue"], (0, 0, 0.25), (0.65, 1.7, 0.35), lumps=0.0, subdiv=0, segments=14),
+         blob("inside", m["oak"], (0, 0, 0.42), (0.55, 1.55, 0.2), lumps=0.0, subdiv=0, segments=14),
+         slab("seat", m["light_wood"], (0, 0.1, 0.48), (1.1, 0.25, 0.05), seg=1, bevel=0.01)]
+    for s in (-1, 1):
+        o.append(capsule("oar", m["light_wood"], (s * 0.5, -0.6, 0.5), (s * 0.3, 1.0, 0.5), 0.03, subdiv=0))
+    return build("rowing_boat", o, seed=61)
+
+
+def water_mill(m):   # a small stone mill house with a big wheel on its side
+    o = walls(m, 5, 5, 4.5, m["stone"])
+    o += gable_roof(5, 5, 4.5, 2.2, m["slate"], m["stone"], overhang=0.35)
+    o += put(door(m, m["oak"]), (0, 2.5, 0))
+    o += put(window(m, 0.8, 0.9), (0, 2.5, 3.1))
+    o.append(slab("race", m["oak"], (3.6, -0.5, 4.2), (0.8, 4.0, 0.3), seg=0.5, bevel=0.02))
+    o.append(capsule("axle", m["iron"], (2.4, 0, 2.2), (3.3, 0, 2.2), 0.1, subdiv=0))
+    wheel = [cylinder("hub", m["iron"], (3.5, 0, 2.2), 0.3, 0.5, axis="X", subdiv=0, segments=10)]
+    for x in (3.25, 3.75):
+        wheel.append(cylinder("rimw", m["oak"], (x, 0, 2.2), 2.0, 0.12, axis="X", subdiv=0, segments=24, bevel=0.1))
+    for i in range(12):
+        a = i * math.pi / 6
+        wheel.append(slab("paddle", m["light_wood"], (3.5, math.cos(a) * 1.75, 2.2 + math.sin(a) * 1.75), (0.6, 0.06, 0.5),
+                          seg=1, bevel=0.0, rot=(a, 0, 0)))
+        wheel.append(slab("spoke", m["oak"], (3.5, math.cos(a) * 0.9, 2.2 + math.sin(a) * 0.9), (0.08, 0.06, 1.6),
+                          seg=1, bevel=0.0, rot=(a + math.pi / 2, 0, 0)))
+    return build("water_mill", o, children={"wheel": ((3.5, 0, 2.2), wheel)}, seed=62)
+
+
+def trough(m):
+    o = [slab("trough", m["grey"], (0, 0, 0.3), (2.0, 0.6, 0.6), seg=0.5, bevel=0.06),
+         slab("water", m["glass"], (0, 0, 0.55), (1.8, 0.45, 0.04), seg=1, bevel=0.0)]
+    return build("trough", o, seed=63, sag=0.02)
+
+
+def muck_heap(m):
+    rnd = clay.seeded(64)
+    o = [blob("heap", m["muck"], (0, 0, 0.2), (1.6, 1.3, 0.75), lumps=0.08, subdiv=0, segments=14)]
+    for i in range(8):
+        x, y = rnd.uniform(-0.9, 0.9), rnd.uniform(-0.7, 0.7)
+        z = 0.2 + 0.75 * math.sqrt(max(0.0, 1 - (x / 1.6) ** 2 - (y / 1.3) ** 2)) + 0.02
+        o.append(blob("straw", m["straw"], (x, y, z),
+                      (0.2, 0.08, 0.04), rot=(0, 0, rnd.uniform(0, 3)), lumps=0.0, subdiv=0, segments=6))
+    return build("muck_heap", o, seed=64, sag=0.02, lumps=0.06)
+
+
 MODELS = {
     "farmhouse2": farmhouse2, "cottage_a": cottage_a, "cottage_b": cottage_b, "cottage_c": cottage_c,
     "pub": pub, "chapel": chapel, "shop": shop, "greenhouse": greenhouse, "coop": coop, "silo": silo,
     "water_tower": water_tower, "stable": stable, "outhouse": outhouse,
+    "beam_set": beam_set, "hay_loft": hay_loft, "ladder": ladder, "lantern": lantern, "tool_rack": tool_rack,
+    "cart_wheel": cart_wheel, "sacks": sacks, "stall2": stall2,
+    "tractor2": tractor2, "farm_truck": farm_truck, "trailer": trailer, "bicycle": bicycle, "wheelbarrow": wheelbarrow,
+    "milk_float": milk_float,
+    "churn": churn, "bucket": bucket, "sack": sack, "crate2": crate2, "barrel": barrel, "watering_can": watering_can,
+    "pitchfork": pitchfork, "oil_drum": oil_drum, "tyre": tyre, "gas_bottle": gas_bottle, "signpost": signpost,
+    "letterbox": letterbox, "scarecrow": scarecrow, "gate2": gate2, "wall_stone": wall_stone, "hedge": hedge,
+    "bunting": bunting, "notice_board": notice_board, "band_stand": band_stand, "hay_stand": hay_stand,
+    "jetty": jetty, "rowing_boat": rowing_boat, "water_mill": water_mill, "trough": trough, "muck_heap": muck_heap,
 }
 
 
