@@ -7,3 +7,4 @@ playwright-report/
 godot/.godot/
 art/__pycache__/
 *.blend1
+tools/.font-cache/

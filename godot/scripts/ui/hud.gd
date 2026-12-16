@@ -11,6 +11,7 @@ const ROLL_TIME := 1.0
 var race: RaceManager
 var racer: Racer
 var cam: CameraRig
+var touch_mode := false   # touch buttons fill the bottom corners: minimap moves up
 
 var place_label: Label
 var lap_label: Label
@@ -22,6 +23,7 @@ var countdown_label: Label
 var banner_label: Label
 var wrong_way_label: Label
 var minimap: Minimap
+var kernel_icon: KernelIcon
 var speed_lines: SpeedLines
 
 var _roll_t := 0.0
@@ -37,7 +39,7 @@ static func make() -> Hud:
 	return (load("res://scenes/ui/hud.tscn") as PackedScene).instantiate()
 
 func _ready() -> void:
-	set_anchors_preset(Control.PRESET_FULL_RECT)
+	# anchors come from hud.tscn (full screen) or from the race scene (one half each)
 	mouse_filter = Control.MOUSE_FILTER_IGNORE
 	speed_lines = SpeedLines.new()
 	add_child(speed_lines)
@@ -71,6 +73,8 @@ func _ready() -> void:
 	vb.add_child(item_count_label)
 	minimap = Minimap.new()
 	add_child(minimap)
+	kernel_icon = KernelIcon.new()
+	add_child(kernel_icon)
 	countdown_label.visible = false
 	banner_label.visible = false
 	wrong_way_label.visible = false
@@ -147,6 +151,9 @@ func _layout() -> void:
 	wrong_way_label.size = Vector2(size.x, 90 * ui)
 	var mm := 190.0 * ui
 	minimap.position = Vector2(size.x - mm - m, size.y - mm - m)
+	if touch_mode:
+		mm = 150.0 * ui
+		minimap.position = Vector2(m, m * 0.5 + 140 * ui)
 	minimap.size = Vector2(mm, mm)
 
 func _font(l: Label, px: int, outline: int) -> void:
@@ -161,7 +168,9 @@ func _process(dt: float) -> void:
 	var laps := race.track.laps
 	place_label.text = I18n.place(racer.place)
 	lap_label.text = I18n.t("lap") % [clampi(racer.lap, 1, laps), laps]
-	kernel_label.text = "● %d" % racer.kart.kernels
+	kernel_label.text = "× %d" % racer.kart.kernels
+	kernel_icon.position = kernel_label.position + Vector2(kernel_label.size.x - kernel_label.get_minimum_size().x - kernel_label.size.y * 0.9, 0)
+	kernel_icon.size = Vector2(kernel_label.size.y, kernel_label.size.y)
 	# countdown, then GO
 	if race.state == RaceManager.State.COUNTDOWN:
 		countdown_label.visible = true
@@ -264,3 +273,16 @@ class Minimap extends Control:
 		var mp := _map(me.kart.global_position)
 		draw_circle(mp, w * 2.0, Color(0.25, 0.13, 0.06))
 		draw_circle(mp, w * 1.5, KartVisual.PAINT.get(me.char_id, Color.WHITE))
+
+## A little corn kernel drawn next to the kernel count.
+class KernelIcon extends Control:
+	func _ready() -> void:
+		mouse_filter = Control.MOUSE_FILTER_IGNORE
+	func _draw() -> void:
+		var c := size * 0.5
+		var r := size.y * 0.3
+		var pts := PackedVector2Array([c + Vector2(0, -r * 1.2), c + Vector2(r, -r * 0.2), c + Vector2(r * 0.7, r), c + Vector2(-r * 0.7, r), c + Vector2(-r, -r * 0.2)])
+		draw_colored_polygon(pts, Color(1.0, 0.82, 0.25))
+		pts.append(pts[0])
+		draw_polyline(pts, INK, maxf(1.5, r * 0.25), true)
+		draw_circle(c + Vector2(-r * 0.25, -r * 0.35), r * 0.22, Color(1, 1, 0.85, 0.9))

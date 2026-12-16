@@ -29,3 +29,5 @@ textures/vram_compression/import_etc2_astc=true
 [autoload]
 
 I18n="*res://scripts/core/i18n.gd"
+Prefs="*res://scripts/core/prefs.gd"
+Game="*res://scripts/core/game.gd"
